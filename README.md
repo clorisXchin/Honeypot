@@ -100,10 +100,6 @@ npx serve .
 
 Then open the address it prints (usually http://localhost:3000).
 
-### Option 3: deploy to Vercel
-- **No setup:** go to https://vercel.com/drop and drag the folder that contains `index.html` onto the page.
-- **With the CLI:**
-
 ```bash
 npm i -g vercel
 vercel deploy --prod
@@ -120,13 +116,6 @@ vercel deploy --prod
 Keyboard: **Esc** zooms back out to the whole factory.
 
 ---
-
-## Project structure
-
-```
-index.html     the whole app: layout, styles, simulation, 2D map, 3D view, portals
-README.md      this file
-```
 
 Inside `index.html`:
 
@@ -170,10 +159,4 @@ A generated plant would use the same data shape (zones, assets, connections, nor
 - Panel counts, lot numbers and money figures are **examples**.
 - The **Your factory** generator is a preview and is not connected yet.
 
-## Team
 
-Team Honeypot, Sunway University.
-
-## License
-
-To be decided by the team.
