@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factory Guardian</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE the team's own HalalReady site: white first, calm, green ink, status colours kept apart
+   IDEA the floorplan of a precast concrete and steel factory, as a site engineer would pin it on the wall
+   PICTURE the whole factory, animated: panels cast, cured, checked and trucked out; network cables with moving data; agents on their posts; click a zone to zoom in
+   COLOUR HalalReady tokens: white ground, ink #0D0E1A, green #0E8A4A, orange #E0560B for "your turn", red #E11D48 for attacks, amber for Honey-Samples
+   TYPE Plus Jakarta Sans titles, Geist text, IBM Plex Mono status tags
+   LAYOUT map 80% left with a zone bar on top and activity strip below; case panel 20% right; stacked on small screens */
+:root{color-scheme:light;--ground:#fff;--ground2:#FAFAFC;--s2:#F4F4F7;--line:#ECECF2;--line2:#DCDCE5;--text:#0D0E1A;--muted:#595C70;--faint:#8A8DA2;--ink:#0E8A4A;--inks:#0B6E3B;--wash:rgba(14,138,74,.08);--human:#E0560B;--hwash:rgba(234,88,12,.09);--ok:#0A8F64;--okf:#10B981;--attn:#B45309;--attnf:#F59E0B;--awash:rgba(245,158,11,.14);--bad:#E11D48;--bwash:rgba(225,29,72,.08);--shadow:0 1px 2px rgba(13,14,26,.04),0 10px 28px -16px rgba(13,14,26,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}html{overflow-x:clip}
+body{margin:0;background:var(--ground);color:var(--text);font:15px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Geist,sans-serif;letter-spacing:-.02em;line-height:1.15;margin:0}
+.mono{font:600 11.5px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font:800 18px "Plus Jakarta Sans",sans-serif}
+.logo{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#6EE7B7,#12A05A 55%,#0B6E3B);display:grid;place-items:center}
+.steps{display:flex;flex-wrap:wrap;gap:2px;list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:6px;padding:4px 9px 4px 4px;border-radius:99px;font-size:13.5px;color:var(--muted)}
+.steps li b{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;border:1px solid var(--line2)}
+.steps li.on{background:var(--wash);color:var(--inks);font-weight:600}.steps li.on b,.steps li.done b{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pill{padding:6px 10px;border-radius:99px;border:1px solid var(--line)}
+.pill.ok{background:var(--wash);color:var(--inks);border-color:rgba(14,138,74,.25)}.pill.wait{background:var(--hwash);color:var(--human);border-color:rgba(224,86,11,.3)}.pill.bad{background:var(--bwash);color:var(--bad);border-color:rgba(225,29,72,.3)}
+#status{margin-left:auto}
+.app{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.app{grid-template-columns:minmax(0,4fr) minmax(300px,1fr);height:calc(100% - 53px)}.app>*{overflow:auto}}
+.mid{display:flex;flex-direction:column;background:var(--ground2);border-right:1px solid var(--line)}
+.zones{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--ground)}
+.zones button{flex:none;min-height:34px;padding:0 11px;font-size:13px;border-radius:99px}
+.zones button.on{background:var(--text);color:#fff;border-color:var(--text)}
+.map{position:relative;flex:1;min-height:420px;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+#back{position:absolute;left:12px;top:12px;display:none;box-shadow:var(--shadow)}
+#ban{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:92%;padding:8px 16px;border-radius:99px;font-weight:600;font-size:14px;color:#fff;background:var(--text);box-shadow:var(--shadow);display:none;text-align:center}
+#ban.bad{background:var(--bad)}#ban.wait{background:var(--human)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:7px 14px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);background:var(--ground)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.act{border-top:1px solid var(--line);background:var(--ground)}
+.act summary{display:flex;gap:10px;align-items:center;padding:8px 14px;cursor:pointer;min-height:42px;list-style:none}
+.act summary .last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;flex:1}
+#feed{list-style:none;margin:0;padding:0 14px 10px;max-height:200px;overflow:auto;font-size:13.5px}
+#feed li{padding:5px 0;border-top:1px solid var(--line)}
+.who{display:inline-block;font-weight:600;font-size:12px;padding:1px 7px;border-radius:6px;margin-right:6px;background:var(--s2)}
+.who.red{background:var(--bwash);color:var(--bad)}.who.g{background:var(--wash);color:var(--inks)}.who.you{background:var(--hwash);color:var(--human)}
+.side{padding:14px}
+@media(max-width:999px){.side{border-top:1px solid var(--line)}}
+.case{color:var(--faint);margin:0 0 6px}
+.side h2{font-size:18px;margin-bottom:8px}
+.tag{display:inline-block;padding:5px 8px;border-radius:6px;border:1px solid var(--line);margin-bottom:10px}
+.tag.ok{background:var(--wash);color:var(--inks)}.tag.wait{background:var(--hwash);color:var(--human)}.tag.bad{background:var(--bwash);color:var(--bad)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;list-style:none;padding:0;margin:0 0 6px}
+.stats li{padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.stats b{display:block;font:700 19px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--text);font-variant-numeric:tabular-nums}
+.stats b.r{color:var(--bad)}
+.ring{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.ring svg{width:52px;height:52px;flex:none}.ring b{display:block;color:var(--text);font:700 14px "Plus Jakarta Sans",sans-serif}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+button{font:600 14px/1 Geist,sans-serif;min-height:40px;padding:0 13px;border-radius:10px;border:1px solid var(--line2);background:#fff;color:var(--text);cursor:pointer}
+button:hover{background:var(--s2)}button:focus-visible{outline:3px solid var(--okf);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+button.dark{background:var(--text);border-color:var(--text);color:#fff}button.dark:hover{background:#262838}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff;box-shadow:var(--shadow)}
+.card.ask{border:1.5px solid rgba(224,86,11,.45);box-shadow:0 0 0 4px var(--hwash)}
+.card h3{font-size:16px;margin-bottom:3px}
+.card .sub{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.card p{margin:.4em 0;font-size:14px}.card ul,.card ol{margin:.35em 0;padding-left:1.15em;font-size:14px}.card li{margin:.2em 0}
+.plain{background:var(--wash);border-radius:10px;padding:9px 11px;margin:8px 0;font-size:13.5px}
+.plain b{color:var(--inks)}
+.chip{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:6px;border:1px solid var(--line2);margin:2px 3px 2px 0;background:#fff}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.lst{list-style:none;padding:0!important;margin:6px 0}.lst li{padding:7px 0;border-top:1px solid var(--line)}
+.lst li b{display:block}
+.risk{color:var(--bad);font-size:12.5px}
+.okc{color:var(--ok);font-weight:600}.no{color:var(--bad);font-weight:600}
+.hint{font-size:12.5px;color:var(--faint);margin:6px 0 0}
+#chart{width:100%;height:170px;display:block}
+pre{white-space:pre-wrap;font:12px/1.55 "IBM Plex Mono",monospace;background:var(--ground2);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:380px;overflow:auto;margin:8px 0 0}
+#map{--k:1}
+#map text{font-family:Geist,sans-serif}
+.zl{font:600 calc(15px*var(--k)) "IBM Plex Mono",monospace;fill:var(--faint);letter-spacing:.04em}
+.lbl{font-size:calc(15px*var(--k));font-weight:600;fill:var(--text);paint-order:stroke;stroke:#fff;stroke-width:calc(4px*var(--k));stroke-linejoin:round}
+.sm{font-size:calc(12.5px*var(--k));fill:var(--muted);paint-order:stroke;stroke:#fff;stroke-width:calc(3.5px*var(--k))}
+.ml{display:none}#map.zoomed .ml{display:inline}
+.zone{cursor:pointer}.zone:hover .zbg{stroke:var(--ink);stroke-width:3}
+.agent{cursor:pointer}
+.spin{transform-box:fill-box;transform-origin:center;animation:sp 3s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+/* ===== 3D view: same plant, same state, drawn in three.js ===== */
+.map.is3d{background:#060d1f}
+#three{position:absolute;inset:0;display:none}
+.map.is3d #three{display:block}.map.is3d #map{visibility:hidden}
+#three canvas{display:block;touch-action:none}
+#back,#ban{z-index:5}
+.vsw{position:absolute;right:12px;top:12px;z-index:5;display:flex;gap:2px;padding:3px;border-radius:12px;background:#fff;border:1px solid var(--line2);box-shadow:var(--shadow)}
+.vsw button{min-height:30px;padding:0 12px;border:0;border-radius:9px;font-size:13px}
+.vsw button.on{background:var(--text);color:#fff}
+.cams{position:absolute;right:12px;top:56px;z-index:5;display:none;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100% - 170px)}
+.map.is3d .cams{display:flex}
+.cams button{min-height:30px;padding:0 11px;font-size:12.5px;border-radius:99px;background:rgba(11,19,43,.85);color:#dbe7ff;border-color:rgba(46,197,255,.4)}
+.cams button:hover,.cams button.on{background:#12305a;border-color:#2ec5ff;color:#fff}
+#tip3{position:absolute;z-index:6;pointer-events:none;display:none;max-width:260px;padding:6px 9px;border-radius:8px;font-size:12.5px;line-height:1.35;background:rgba(11,19,43,.95);color:#c9d6f0;border:1px solid rgba(46,197,255,.5)}
+#tip3 b{display:block;color:#fff;font-weight:600}
+.l3wrap{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.l3{pointer-events:none;white-space:nowrap;font:600 12px/1.25 Geist,system-ui,sans-serif;color:#e6f1ff;background:rgba(11,19,43,.88);border:1px solid rgba(46,197,255,.45);padding:3px 7px;border-radius:6px}
+.l3.zn{background:none;border:0;padding:0;font:600 11px "IBM Plex Mono",monospace;letter-spacing:.06em;color:#86a9dd}
+.l3.zn.out{color:#ff8fa6}
+.l3.mlb{font-weight:500;font-size:11px;color:#b9c7e3;border-color:rgba(148,163,184,.3)}
+.l3.hud{font:600 12px "IBM Plex Mono",monospace;border-color:#00ff66;color:#d9ffe9;padding:4px 8px}
+.l3.hud.bad{border-color:#ff2a55;color:#ffd5dd;background:rgba(80,10,25,.92);animation:pl3 1s ease-in-out infinite}
+.l3.rej{background:#7a1022;border-color:#ff2a55;color:#fff}
+.l3.warn{background:#e11d48;border-color:#fff;color:#fff;font-size:11.5px}
+.l3.ag{border-color:rgba(16,185,129,.6)}.l3.ag b{color:#6ee7b7;margin-right:5px;font-family:"Plus Jakarta Sans",sans-serif}
+.l3.ag.red{border-color:rgba(255,42,85,.7)}.l3.ag.red b{color:#ff8fa6}
+.l3.ag.busy::after{content:" · working";color:#6ee7b7;font-weight:500}
+.l3.ag.alert{border-color:#ff2a55;background:rgba(80,10,25,.92)}.l3.ag.alert::after{content:" · warning";color:#ff8fa6}
+.pz{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:99px;font:700 10px/1.3 "IBM Plex Mono",monospace;letter-spacing:.05em;text-transform:uppercase;vertical-align:1px}
+.pz:empty{display:none}
+.pz.on{background:rgba(0,255,102,.12);color:#00ff66;border:1px solid #00ff66}
+.pz.off{background:rgba(255,42,85,.18);color:#ff6b88;border:1px solid #ff2a55}
+.pz.warn{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid #f59e0b}
+.l3.hud small{display:block;font:500 10.5px Geist,sans-serif;color:#9fb6d9;margin-bottom:1px}
+/* zoomed out: keep labels short so they don't overlap; warnings always stay */
+.l3wrap.far .l3{font-size:11px;padding:2px 6px}
+.l3wrap.far .pz.on{display:none}
+.l3 .ls,.l3wrap.far .l3 .ln{display:none}.l3wrap.far .l3 .ls{display:inline}
+.l3wrap.far .ag:not(.alert) .an{display:none}
+.l3wrap.far .ag:not(.alert) b{margin-right:0}
+.l3wrap.far .ag.busy::after{content:" ·";}
+@media(max-width:600px){.map.is3d .cams{display:none}.l3wrap.far .l3.nl,.l3wrap.far .l3.zn,.l3wrap.far .l3.ag:not(.alert){display:none}}
+@keyframes pl3{50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.l3.hud.bad{animation:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><span class="logo"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1l6 2.5v4c0 3.6-2.6 6.4-6 7.5-3.4-1.1-6-3.9-6-7.5v-4z" fill="#fff"/><path d="M5 8l2 2 4-4" stroke="#0E8A4A" stroke-width="2" fill="none"/></svg></span>Factory Guardian</div>
+  <ol class="steps" id="steps"></ol>
+  <span class="pill mono" id="status">Running</span>
+</div>
+
+<div class="app">
+<main class="mid">
+  <div class="zones" id="zones" aria-label="Factory zones"></div>
+  <div class="map"><svg id="map" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" aria-label="Animated floorplan of a precast concrete and steel factory"></svg><div id="three" role="img" aria-label="3D model of the factory, running live. Drag to turn, scroll to zoom."></div><button id="back">← Whole factory</button><div id="ban"></div>
+    <div class="vsw" id="vsw" role="group" aria-label="Map view"><button data-v="3d" aria-pressed="false" disabled title="Loading 3D…">3D</button><button data-v="2d" aria-pressed="true" class="on">2D</button></div>
+    <div class="cams" id="cams" role="group" aria-label="Camera views"><button data-c="whole">Whole plant</button><button data-c="it">IT &amp; servers</button><button data-c="line">Production line</button><button data-c="attack">Attack path</button></div>
+    <div id="tip3" role="tooltip"></div></div>
+  <div class="legend"><span><i style="background:var(--okf)"></i>normal work data</span><span><i style="background:var(--bad)"></i>attacker</span><span><i style="background:var(--attnf)"></i>Honey-Sample (known faulty)</span><span><i style="background:#9CA3AF"></i>concrete and steel moving</span><span><i style="background:#fff;border:2px solid var(--ink)"></i>AI agent (spinning = working)</span><span>Click any zone to zoom in</span><span id="lg3" style="display:none">3D: drag to turn · scroll to zoom · right-drag to move</span></div>
+  <details class="act"><summary><span class="mono" id="actN">Activity 0</span><span class="last" id="actLast"></span><span class="hint" style="margin:0">Show</span></summary><ul id="feed"></ul></details>
+</main>
+
+<aside class="side">
+  <p class="case mono">Case</p>
+  <h2>Keep Precast Plant 2's quality checks honest</h2>
+  <span class="tag mono" id="ltag">Running</span>
+  <ul class="stats" id="stats"></ul>
+  <div class="ring"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="#ECECF2" stroke-width="7"/><circle id="ringArc" cx="32" cy="32" r="27" fill="none" stroke="#10B981" stroke-width="7" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="170 170"/><text id="ringTxt" x="32" y="38" text-anchor="middle" style="font:700 17px 'Plus Jakarta Sans',sans-serif;fill:#0D0E1A">100</text></svg>
+    <div><b>Can we trust the quality check?</b>100 = every Honey-Sample caught</div></div>
+  <div class="ctl"><button class="dark" id="bNext">Start demo</button><button id="bAuto">Auto-play</button><button id="bReset">Reset</button></div>
+  <div id="right"></div>
+  <p class="hint">Press → for the next step. Click a zone to zoom in, or a round badge to see what that agent does. Everything is simulated; no real factory is touched. Lot and panel counts are examples.</p>
+</aside>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ===== Factory zones and machines (plain words) ===== */
+const Z=[
+{id:'out',l:'OUTSIDE',x:10,y:10,w:140,h:880,f:'#FFF5F6',what:'The internet and visitors. Attackers and outside contractors start here.',m:[]},
+{id:'off',l:'OFFICE',x:160,y:10,w:300,h:290,what:'Sales, HR and admin staff. Email arrives here, so it is a common way in for criminals.',m:[{l:'Office PC',p:'Staff read email and open attachments.',r:'A fake email with a bad attachment can take over this PC.'},{l:'File share',p:'Shared folders for drawings and documents.',r:'If it uses the same admin password as factory PCs, one break-in spreads.'}]},
+{id:'gate',l:'FRONT GATE',x:470,y:10,w:190,h:290,what:'How outsiders connect: the vendor VPN (remote login) and a USB kiosk for contractor files.',m:[{l:'Vendor VPN gate',p:'Lets the batching-plant supplier log in from outside to fix problems.',r:'A stolen password with no 2-step login lets anyone in.'},{l:'USB kiosk',p:'Contractors drop files (machine updates, drawings) here.',r:'Without a virus scan, malware walks straight in on a USB stick.'}]},
+{id:'ctl',l:'CONTROL ROOM',x:670,y:10,w:380,h:290,what:'Engineers run the plant from here. The SCADA screen controls batching, curing and the quality lab.',m:[{l:'Engineering PC',p:'Engineers change mix designs and machine settings.',r:'Whoever controls this PC can reach almost everything.'},{l:'SCADA control screen',p:'The plant’s remote control: watch and adjust machines.',r:'If it accepts unsigned changes, an attacker can quietly change settings.'}]},
+{id:'srv',l:'SERVER ROOM',x:1060,y:10,w:530,h:290,what:'The three treasures an attacker wants: the settings, the AI, and the quality records.',m:[{l:'Mix & QC settings',p:'The concrete recipe (cement, water, sand) and how strict the quality check is.',r:'Change one number and weak panels pass as strong.'},{l:'AI crack checker',p:'The AI that looks at panel photos and spots cracks and honeycombing.',r:'Poisoned training or doctored photos can make it blind.'},{l:'QC records (MES)',p:'The official record of which panels passed and where they were shipped.',r:'If records are edited, a failed panel looks like it passed.'}]},
+{id:'raw',l:'RAW MATERIALS YARD',x:160,y:320,w:260,h:280,what:'Cement, sand, gravel and water are stored and weighed here before mixing.',m:[{l:'Cement silos',p:'Hold bulk cement.',r:'Sensors report levels to SCADA.'},{l:'Sand & gravel bins',p:'Aggregates measured by weight.',r:'Wrong weights change concrete strength.'}]},
+{id:'bat',l:'BATCHING PLANT',x:430,y:320,w:250,h:280,what:'A computer (batching controller) follows the mix recipe and mixes each batch of concrete.',m:[{l:'Batching controller',p:'Reads the recipe and opens each valve for the right amount.',r:'Follows whatever recipe it receives, good or bad.'},{l:'Concrete mixer',p:'Mixes cement, sand, gravel and water.',r:'Too much water = weaker concrete.'}]},
+{id:'cast',l:'CASTING HALL',x:690,y:320,w:320,h:280,what:'Concrete is poured over steel cages into moulds to make wall panels, beams and slabs.',m:[{l:'Casting moulds',p:'Shape the panels.',r:''},{l:'Concrete hopper',p:'Pours fresh concrete into moulds.',r:''}]},
+{id:'cure',l:'CURING CHAMBER',x:1020,y:320,w:240,h:280,what:'Panels harden here at a set heat and humidity for several hours.',m:[{l:'Curing controller',p:'Keeps temperature and humidity right.',r:'Wrong settings leave panels weak inside.'}]},
+{id:'qc',l:'QUALITY LAB',x:1270,y:320,w:320,h:280,what:'Every panel is photographed and checked. The AI decides pass or reject. Honey-Samples are slipped in here.',m:[{l:'QC camera + AI',p:'Photographs each panel and decides pass or reject.',r:'If its strictness is lowered, faulty panels pass.'},{l:'Strength tester',p:'Crushes test cubes to prove strength.',r:''},{l:'Honey-Sample dropper',p:'Slips in panels we already know are faulty. If one passes, the check is lying.',r:''}]},
+{id:'steel',l:'STEEL & REBAR SHOP',x:160,y:610,w:520,h:280,what:'Steel bars are cut, bent and welded into the cages that go inside every panel.',m:[{l:'Rebar store',p:'Steel bars waiting to be cut.',r:''},{l:'CNC rebar bender',p:'A computer-controlled machine that bends bars to the drawing.',r:'Wrong program = wrong shape, weaker panel.'},{l:'Welding robot',p:'Welds bars into cages.',r:''}]},
+{id:'crane',l:'CRANE BAY',x:690,y:610,w:570,h:280,what:'Overhead gantry cranes lift finished panels to storage.',m:[{l:'Gantry crane',p:'Lifts panels weighing several tonnes.',r:'A safety system, so it must never be tampered with.'}]},
+{id:'disp',l:'DISPATCH YARD',x:1270,y:610,w:320,h:280,what:'Passed panels are weighed and trucked to building sites.',m:[{l:'Weighbridge',p:'Weighs each loaded truck.',r:''},{l:'Delivery trucks',p:'Take panels to building sites.',r:'A faulty panel here ends up inside a real building.'}]}];
+const ZI=Object.fromEntries(Z.map(z=>[z.id,z]));
+
+/* ===== Network (digital twin) ===== */
+const N=[
+{id:'atk',l:'Attacker',s:'on the internet',x:80,y:130,k:'hood'},
+{id:'ctr',l:'Contractor laptop',s:'batching supplier',x:80,y:440,k:'laptop'},
+{id:'pc',l:'Office PC',s:'reads email',x:240,y:120,k:'pc'},
+{id:'fs',l:'File share',s:'drawings',x:380,y:210,k:'rack'},
+{id:'vpn',l:'Vendor VPN gate',s:'remote login',x:530,y:110,k:'gate'},
+{id:'usb',l:'USB kiosk',s:'contractor files',x:600,y:215,k:'kiosk'},
+{id:'ews',l:'Engineering PC',s:'changes settings',x:740,y:110,k:'pc'},
+{id:'ct',l:'SCADA screen',s:'plant remote control',x:900,y:215,k:'screen'},
+{id:'rcp',l:'Mix & QC settings',s:'recipe + strictness',x:1150,y:120,k:'vault',crown:1},
+{id:'mdl',l:'AI crack checker',s:'judges panels',x:1320,y:120,k:'brain',crown:1},
+{id:'mes',l:'QC records (MES)',s:'what passed',x:1500,y:120,k:'rack',crown:1},
+{id:'plc',l:'Batching controller',s:'mixes concrete',x:490,y:410,k:'plc'},
+{id:'qc',l:'QC camera + AI',s:'pass or reject',x:1400,y:470,k:'none'}];
+const NI=Object.fromEntries(N.map(n=>[n.id,n]));
+const E=[
+{id:'e1',f:'atk',t:'pc',w:'Fake email with a bad attachment',tech:'T0865 Spearphishing Attachment',A:1},
+{id:'e2',f:'atk',t:'vpn',w:'Leaked vendor password, no 2-step login',tech:'T0822 External Remote Services',A:1},
+{id:'e3',f:'ctr',t:'vpn',w:'Contractor signs in to the VPN',tech:'T0859 Valid Accounts',A:1,L:1},
+{id:'e4',f:'pc',t:'fs',w:'Office PCs can open the file share',tech:'T1021.002 SMB shares',A:1},
+{id:'e5',f:'fs',t:'ews',w:'Same admin password on factory PCs',tech:'T0859 Valid Accounts',A:1},
+{id:'e6',f:'pc',t:'ews',w:'Office network can remote-control factory PCs',tech:'T0886 Remote Services',A:1},
+{id:'e7',f:'vpn',t:'ews',w:'VPN lets you straight into the factory network',tech:'T0886 Remote Services',A:1},
+{id:'e8',f:'vpn',t:'ct',w:'Vendor can reach the SCADA screen',tech:'T0822 External Remote Services',A:1,L:1},
+{id:'e9',f:'ews',t:'ct',w:'Engineer logs in to SCADA',tech:'T0859 Valid Accounts',A:1,L:1},
+{id:'e10',f:'ct',t:'rcp',w:'Settings changes accepted without a signature',tech:'T0836 Modify Parameter',A:1,L:1},
+{id:'e11',f:'ews',t:'mdl',w:'Anyone on the PC can upload AI training labels',tech:'ATLAS AML.T0020 Poison Training Data',A:1,L:1},
+{id:'e12',f:'usb',t:'ews',w:'Kiosk copies files without a virus scan',tech:'T0847 Removable Media',A:1,L:1},
+{id:'e13',f:'ctr',t:'usb',w:'Contractor brings files on a USB stick',tech:'T0847 Removable Media',A:1,L:1},
+{id:'e14',f:'ews',t:'mes',w:'Records database open to the PC',tech:'T0832 Manipulation of View',A:1},
+{id:'e15',f:'qc',t:'mes',w:'QC results sent with no tamper seal',tech:'T0832 Manipulation of View',A:1,L:1},
+{id:'e16',f:'rcp',t:'plc',w:'Mix recipe sent to the batching controller',L:1},
+{id:'e17',f:'mdl',t:'qc',w:'AI update sent to the QC camera',L:1}];
+const EI=Object.fromEntries(E.map(e=>[e.id,e]));
+const FLOWS=[
+{id:'f1',l:'Supplier fixes the batching plant remotely',e:['e3','e8']},
+{id:'f2',l:'Engineer releases a signed mix design',e:['e9','e10','e16']},
+{id:'f3',l:'Nightly AI update with approved labels',e:['e11','e17']},
+{id:'f4',l:'QC results reach the records',e:['e15']},
+{id:'f5',l:'Contractor delivers an update by USB',e:['e13','e12']}];
+const FIX=[
+{id:'x1',l:'Turn on 2-step login (MFA) for the vendor VPN',fx:{e2:'A'},cost:1,std:'IEC 62443-3-3 SR 1.13'},
+{id:'x2',l:'Block remote control and file sharing from office to factory',fx:{e6:'AL',e5:'AL'},cost:1,std:'IEC 62443-3-3 SR 5.1, 5.2'},
+{id:'x3',l:'Give every factory PC its own admin password',fx:{e5:'A'},cost:2,std:'IEC 62443-3-3 SR 1.5'},
+{id:'x4',l:'VPN users land in a waiting area, not the factory',fx:{e7:'AL'},cost:2,std:'IEC 62443-3-3 SR 5.1'},
+{id:'x5',l:'Mix and QC settings only change with an engineer’s digital signature',fx:{e10:'A'},cost:2,std:'IEC 62443-3-3 SR 3.4'},
+{id:'x6',l:'AI training labels need a second engineer’s OK',fx:{e11:'A'},cost:2,std:'IEC 62443-3-3 SR 2.1, 3.4'},
+{id:'x7',l:'Tamper-seal every QC result; lock the records database',fx:{e15:'A',e14:'AL'},cost:2,std:'IEC 62443-3-3 SR 3.1, 5.1'},
+{id:'x8',l:'USB kiosk virus-scans every file',fx:{e12:'A'},cost:1,std:'IEC 62443-3-3 SR 3.2'},
+{id:'n1',l:'Unplug the SCADA screen',fx:{e8:'AL',e9:'AL',e10:'AL'},cost:1,naive:1},
+{id:'n2',l:'Switch off the vendor VPN',fx:{e2:'AL',e3:'AL',e7:'AL',e8:'AL'},cost:1,naive:1}];
+const FI=Object.fromEntries(FIX.map(f=>[f.id,f]));
+const ENTRIES=['atk','ctr'],USED=['e3','e8','e10'];
+function blocks(ids){const a=new Set(),l=new Set();for(const id of ids)for(const[e,m]of Object.entries(FI[id].fx)){a.add(e);if(m==='AL')l.add(e)}return{a,l}}
+function findPaths(ids){const b=blocks(ids),out=[],adj={};for(const e of E)if(e.A&&!b.a.has(e.id))(adj[e.f]=adj[e.f]||[]).push(e);
+  const walk=(n,seen,p)=>{for(const e of adj[n]||[]){if(seen.has(e.t))continue;const q=[...p,e.id];if(NI[e.t].crown){out.push(q);continue}seen.add(e.t);walk(e.t,seen,q);seen.delete(e.t)}};
+  for(const s of ENTRIES)walk(s,new Set([s]),[]);return out.sort((x,y)=>x.length-y.length)}
+const flowOk=(f,ids)=>{const b=blocks(ids);return f.e.every(e=>EI[e].L&&!b.l.has(e))};
+function blueSearch(){const ids=FIX.map(f=>f.id);let best=null,n=0;for(let m=1;m<(1<<ids.length);m++){n++;const set=ids.filter((_,i)=>m>>i&1);if(findPaths(set).length||FLOWS.some(f=>!flowOk(f,set)))continue;const c=set.reduce((s,i)=>s+FI[i].cost,0);if(!best||set.length<best.set.length||(set.length===best.set.length&&c<best.cost))best={set,cost:c}}return{best,tried:n}}
+const pathText=p=>[NI[EI[p[0]].f].l,...p.map(e=>NI[EI[e].t].l)].join(' → ');
+
+/* ===== Agents ===== */
+const AG=[
+{id:'co',n:'Coordinator',ab:'CO',x:1000,y:95,c:'g',does:'The team leader. It collects warnings from every guard and only raises an alarm when two separate clues agree, so you are not flooded with false alarms. It never changes anything without your OK.'},
+{id:'red',n:'Red agent',ab:'RA',x:80,y:720,c:'r',does:'The pretend burglar. It attacks our copy of the factory (the digital twin) nonstop, looking for weak doors before real criminals find them. It never touches the real factory.'},
+{id:'rg',n:'Settings guardian',ab:'SG',x:1150,y:240,c:'g',does:'Watches the mix recipe and the quality-check strictness. It flags any change without an approved engineer’s signature, from an unknown device, or at odd hours.'},
+{id:'ag',n:'AI guardian',ab:'AG',x:1320,y:240,c:'g',does:'Watches the AI crack checker. It catches doctored photos (by checking a cleaned-up copy) and poisoned training (by testing new AI versions on Honey-Samples first).'},
+{id:'xg',n:'Records guardian',ab:'RG',x:1500,y:240,c:'g',does:'Makes sure the QC result is exactly what gets saved in the records. Every result gets a tamper seal; if a seal breaks, someone edited it on the way.'},
+{id:'bf',n:'Blue fixer',ab:'BF',x:790,y:225,c:'g',does:'The locksmith. It finds the fewest changes that lock every weak door, tries them on the copy of the factory first, and checks normal work still runs before asking you.'},
+{id:'ex',n:'Explainer',ab:'EX',x:1000,y:225,c:'g',does:'The writer. It turns the evidence into a plain-English report for the plant manager, the client and the auditor, linked to the standards they care about.'}];
+const AGI=Object.fromEntries(AG.map(a=>[a.id,a]));
+
+/* ===== State ===== */
+let S;
+const fresh=()=>({step:0,paths:null,fix:[],applied:false,blue:null,edgeMode:{},agent:{},T:.8,clock:22*60+40,attack:null,tamperNext:false,advNext:false,n:0,inspected:0,honeyIn:0,honeyCaught:0,honeyPassed:0,escaped:0,prevented:0,incidents:[],pending:null,learn:null,report:'',feed:0,lastHash:'0'.repeat(64),auto:false,ways:null,approvals:0,view:'intro',zone:null});
+const clockStr=()=>{const m=Math.floor(S.clock)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const WHO={red:['Red agent','red'],bf:['Blue fixer','g'],rg:['Settings guardian','g'],ag:['AI guardian','g'],xg:['Records guardian','g'],co:['Coordinator',''],ex:['Explainer',''],you:['You','you']};
+async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(_){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(16).padStart(8,'0').repeat(8)}}
+let logQ=Promise.resolve();
+function say(who,msg){const[n,c]=WHO[who];const li=document.createElement('li');li.innerHTML=`<span class="who ${c}">${esc(n)}</span>${esc(msg)}`;$('#feed').appendChild(li);$('#feed').scrollTop=1e9;
+  S.feed++;$('#actN').textContent=`Activity ${S.feed}`;$('#actLast').textContent=n+': '+msg;const st=S,rec={t:clockStr(),who:n,msg};logQ=logQ.then(async()=>{st.lastHash=await sha(st.lastHash+JSON.stringify(rec))})}
+
+/* ===== Drawing ===== */
+const svg=$('#map'),Y=470;
+const SK='stroke="#0D0E1A" stroke-width="1.6"';
+const hex=(x,y,r)=>[0,1,2,3,4,5].map(k=>(x+r*Math.cos(k*Math.PI/3))+','+(y+r*Math.sin(k*Math.PI/3))).join(' ');
+function ic(k,x,y){switch(k){
+ case 'pc':return`<rect x="${x-18}" y="${y-15}" width="36" height="24" rx="3" fill="#fff" ${SK}/><rect x="${x-14}" y="${y-11}" width="28" height="15" fill="#D1FAE5"/><path d="M${x-9} ${y+14}h18M${x} ${y+9}v5" ${SK}/>`;
+ case 'rack':return`<rect x="${x-15}" y="${y-19}" width="30" height="38" rx="3" fill="#3B3A44"/>${[0,1,2].map(i=>`<rect x="${x-11}" y="${y-15+i*11.5}" width="22" height="7" rx="1" fill="#6B6A75"/><circle cx="${x+7}" cy="${y-11.5+i*11.5}" r="1.7" fill="#10B981"/>`).join('')}`;
+ case 'gate':return`<rect x="${x-22}" y="${y-5}" width="8" height="22" fill="#8A8DA2"/><rect x="${x-14}" y="${y-3}" width="38" height="7" rx="3.5" fill="#F59E0B"/><rect x="${x-5}" y="${y-3}" width="7" height="7" fill="#fff"/><rect x="${x+9}" y="${y-3}" width="7" height="7" fill="#fff"/>`;
+ case 'kiosk':return`<rect x="${x-12}" y="${y-19}" width="24" height="36" rx="3" fill="#fff" ${SK}/><rect x="${x-8}" y="${y-15}" width="16" height="11" fill="#D1FAE5"/><rect x="${x-4}" y="${y+2}" width="8" height="5" rx="1" fill="#0D0E1A"/>`;
+ case 'screen':return`<rect x="${x-26}" y="${y-17}" width="52" height="30" rx="3" fill="#0D0E1A"/><path d="M${x-20} ${y+3}l9-9 6 5 9-11 9 7" stroke="#10B981" stroke-width="2" fill="none"/><path d="M${x-10} ${y+17}h20" ${SK}/>`;
+ case 'vault':return`<rect x="${x-19}" y="${y-19}" width="38" height="38" rx="5" fill="#DCDCE5" ${SK}/><circle cx="${x}" cy="${y}" r="10" fill="#fff" ${SK}/><path d="M${x} ${y-10}v20M${x-10} ${y}h20" stroke="#0D0E1A" stroke-width="1.2"/>`;
+ case 'brain':return`<circle cx="${x}" cy="${y}" r="19" fill="#EEF2FF" ${SK}/>${[[-7,-5],[6,-6],[-5,7],[7,6],[0,0]].map(([a,b])=>`<circle cx="${x+a}" cy="${y+b}" r="2.7" fill="#4F46E5"/>`).join('')}<path d="M${x-7} ${y-5}L${x} ${y}L${x+6} ${y-6}M${x} ${y}L${x-5} ${y+7}M${x} ${y}L${x+7} ${y+6}" stroke="#4F46E5" stroke-width="1.2"/>`;
+ case 'laptop':return`<rect x="${x-16}" y="${y-14}" width="32" height="20" rx="2" fill="#fff" ${SK}/><path d="M${x-21} ${y+9}h42l-4 5h-34z" fill="#0D0E1A"/>`;
+ case 'hood':return`<circle cx="${x}" cy="${y}" r="21" fill="#E11D48"/><path d="M${x-12} ${y+15}c0-15 4-23 12-23s12 8 12 23" fill="#881337"/><rect x="${x-7}" y="${y-4}" width="14" height="5" rx="2" fill="#FFF1F2"/>`;
+ case 'plc':return`<rect x="${x-20}" y="${y-18}" width="40" height="36" rx="4" fill="#F4F4F7" ${SK}/><rect x="${x-14}" y="${y-12}" width="28" height="9" fill="#0D0E1A"/><text x="${x}" y="${y-5}" text-anchor="middle" style="font:600 7px 'IBM Plex Mono';fill:#10B981">MIX 0.40</text>${[0,1,2,3].map(i=>`<circle cx="${x-10+i*7}" cy="${y+8}" r="2.3" fill="${i===3?'#F59E0B':'#10B981'}"/>`).join('')}`;
+ case 'silo':return`<rect x="${x-14}" y="${y-34}" width="28" height="48" rx="3" fill="#E5E7EB" ${SK}/><path d="M${x-14} ${y+14}l14 14 14-14" fill="#D1D5DB" ${SK}/><path d="M${x-14} ${y-34}a14 7 0 0 1 28 0" fill="#F3F4F6" ${SK}/>`;
+ case 'bins':return`${[0,1,2].map(i=>`<path d="M${x-36+i*24} ${y-14}h20l-4 26h-12z" fill="${['#D6C7A1','#B8B2A6','#9CA3AF'][i]}" ${SK}/>`).join('')}`;
+ case 'mixer':return`<ellipse cx="${x}" cy="${y}" rx="26" ry="18" fill="#9CA3AF" ${SK}/><path d="M${x-18} ${y-8}l36 16M${x-18} ${y+8}l36-16" stroke="#6B7280" stroke-width="2"/><rect x="${x-6}" y="${y+18}" width="12" height="12" fill="#6B7280"/>`;
+ case 'hopper':return`<path d="M${x-22} ${y-20}h44l-14 24h-16z" fill="#9CA3AF" ${SK}/><rect x="${x-5}" y="${y+4}" width="10" height="10" fill="#6B7280"/>`;
+ case 'mould':return`<rect x="${x-60}" y="${y-24}" width="120" height="48" rx="3" fill="none" stroke="#8A8DA2" stroke-width="3" stroke-dasharray="7 4"/>`;
+ case 'cure':return`<rect x="${x-95}" y="${y-60}" width="190" height="120" rx="10" fill="rgba(245,158,11,.10)" stroke="#F59E0B" stroke-width="2"/>${[0,1,2].map(i=>`<path d="M${x-40+i*40} ${y-48}c-6 8 6 12 0 20" stroke="#F59E0B" stroke-width="2" fill="none"/>`).join('')}<text class="sm ml" x="${x}" y="${y+50}" text-anchor="middle">60°C, 95% humidity</text>`;
+ case 'cam':return`<path d="M${x-30} ${y+26}V${y-20}a30 13 0 0 1 60 0V${y+26}" fill="none" stroke="#0B6E3B" stroke-width="8" stroke-linejoin="round"/><circle cx="${x}" cy="${y-33}" r="7" fill="#0B6E3B"/><circle cx="${x}" cy="${y-33}" r="3" fill="#6EE7B7"/>`;
+ case 'tester':return`<rect x="${x-16}" y="${y-26}" width="32" height="52" rx="3" fill="#F4F4F7" ${SK}/><rect x="${x-8}" y="${y-4}" width="16" height="12" fill="#9CA3AF"/><path d="M${x} ${y-22}v14" stroke="#0D0E1A" stroke-width="3"/>`;
+ case 'bin':return`<path d="M${x-40} ${y-16}h80l-8 32h-64z" fill="#FFF1F2" stroke="#E11D48" stroke-width="1.6"/><text class="sm" x="${x}" y="${y+5}" text-anchor="middle" style="fill:#E11D48">Reject</text>`;
+ case 'dropper':return`<rect x="${x-16}" y="${y-22}" width="32" height="34" rx="4" fill="rgba(245,158,11,.16)" stroke="#F59E0B" stroke-width="1.6"/><polygon points="${hex(x,y-5,8)}" fill="#F59E0B"/>`;
+ case 'rebar':return`${[0,1,2,3,4].map(i=>`<line x1="${x-40}" x2="${x+40}" y1="${y-12+i*6}" y2="${y-12+i*6}" stroke="#7C4A2D" stroke-width="3"/>`).join('')}`;
+ case 'bender':return`<rect x="${x-26}" y="${y-16}" width="52" height="32" rx="4" fill="#F4F4F7" ${SK}/><circle cx="${x}" cy="${y}" r="9" fill="#9CA3AF" ${SK}/><path d="M${x-26} ${y}h-14M${x} ${y-9}v-14" stroke="#7C4A2D" stroke-width="3"/>`;
+ case 'robot':return`<rect x="${x-14}" y="${y+8}" width="28" height="10" fill="#6B7280"/><path d="M${x} ${y+8}l-10-22 22-12" stroke="#F59E0B" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="${x+12}" cy="${y-26}" r="4" fill="#E11D48"/>`;
+ case 'truck':return`<rect x="${x-40}" y="${y-18}" width="58" height="28" rx="2" fill="#DCDCE5" ${SK}/><rect x="${x+18}" y="${y-10}" width="22" height="20" rx="3" fill="#0E8A4A"/><circle cx="${x-26}" cy="${y+12}" r="6" fill="#0D0E1A"/><circle cx="${x+28}" cy="${y+12}" r="6" fill="#0D0E1A"/>`;
+ case 'scale':return`<rect x="${x-46}" y="${y-8}" width="92" height="16" rx="3" fill="#F4F4F7" ${SK}/><rect x="${x+52}" y="${y-18}" width="22" height="30" rx="3" fill="#fff" ${SK}/><text x="${x+63}" y="${y}" text-anchor="middle" style="font:600 7px 'IBM Plex Mono'">24t</text>`;
+ case 'stack':return`${[0,1,2].map(i=>`<rect x="${x-34}" y="${y-14+i*10}" width="68" height="8" fill="#B8B2A6" ${SK}/>`).join('')}`;
+ default:return''}}
+const DECOR=[
+['silo',220,430,'Cement silos'],['silo',255,430,''],['bins',350,450,'Sand & gravel'],
+['mixer',600,480,'Mixer'],
+['hopper',780,400,'Concrete hopper'],['mould',850,Y,'Casting moulds'],
+['cure',1140,Y,'Curing chamber'],
+['dropper',1320,560,'Honey-Sample dropper'],['tester',1530,390,'Strength tester'],['bin',1545,565,''],['cam',1400,Y,''],
+['rebar',250,730,'Rebar store'],['bender',400,730,'CNC rebar bender'],['robot',560,740,'Welding robot'],
+['stack',820,800,'Stored panels'],['stack',1120,800,''],
+['scale',1360,800,'Weighbridge'],['truck',1500,720,'Delivery truck']];
+function drawStatic(){
+  let o=`<defs><pattern id="tile" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="rgba(13,14,26,.10)"/></pattern></defs><rect width="1600" height="900" fill="url(#tile)"/>`;
+  for(const z of Z)o+=`<g class="zone" data-z="${z.id}"><title>${esc(z.l)}: click to zoom in</title><rect class="zbg" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="14" fill="${z.f||'#fff'}" stroke="#DCDCE5" stroke-width="2"/><text class="zl" x="${z.x+14}" y="${z.y+24}">${z.l}</text></g>`;
+  o+=`<rect x="700" y="${Y-15}" width="750" height="30" rx="15" fill="#E5E7EB"/>`;for(let k=0;k<37;k++)o+=`<line x1="${712+k*20}" x2="${712+k*20}" y1="${Y-12}" y2="${Y+12}" stroke="#CBD5E1" stroke-width="2"/>`;
+  o+=`<path d="M1450 ${Y}H1460V700H1440" fill="none" stroke="#E5E7EB" stroke-width="22" stroke-linejoin="round"/>`;
+  o+=`<path d="M220 470H600V430H780M560 760H700V560H850V${Y-24}" fill="none" stroke="#E5E7EB" stroke-width="10" stroke-dasharray="2 12" stroke-linecap="round"/>`;
+  o+=`<line x1="700" x2="1250" y1="680" y2="680" stroke="#8A8DA2" stroke-width="6"/><line x1="700" x2="1250" y1="860" y2="860" stroke="#8A8DA2" stroke-width="6"/><g id="crane"></g>`;
+  for(const[k,x,y,l]of DECOR)o+=`<g pointer-events="none">${ic(k,x,y)}${l?`<text class="lbl ml" x="${x}" y="${y+(k==='cure'?80:44)}" text-anchor="middle">${esc(l)}</text>`:''}</g>`;
+  o+=`<text class="lbl" x="1400" y="${Y+56}" text-anchor="middle" pointer-events="none">QC camera + AI</text>`;
+  o+=`<g id="edges" pointer-events="none"></g>`;
+  for(const n of N){if(n.k==='none')continue;o+=`<g pointer-events="none">${n.crown?`<circle cx="${n.x}" cy="${n.y}" r="32" fill="none" stroke="#10B981" stroke-dasharray="3 4"/>`:''}${ic(n.k,n.x,n.y)}<text class="lbl" x="${n.x}" y="${n.y+42}" text-anchor="middle">${esc(n.l)}</text><text class="sm ml" x="${n.x}" y="${n.y+57}" text-anchor="middle">${esc(n.s)}</text></g>`}
+  o+=`<g id="locks" pointer-events="none"></g><g id="dyn" pointer-events="none"></g><g id="agents"></g>`;
+  svg.innerHTML=o;drawEdges();drawAgents();
+  svg.querySelectorAll('.zone').forEach(g=>g.onclick=()=>zoomTo(g.dataset.z));
+}
+function drawEdges(){const b=blocks(S.applied?S.fix:[]);let o='',lk='';
+  for(const e of E){const a=NI[e.f],c=NI[e.t],m=S.edgeMode[e.id];const col=m==='atk'?'#E11D48':m==='hot'?'#FB7185':m==='flow'?'#10B981':'#CBD0DC';
+    o+=`<line x1="${a.x}" y1="${a.y}" x2="${c.x}" y2="${c.y}" stroke="${col}" stroke-width="${m?3.5:1.6}" stroke-dasharray="${m==='atk'||m==='hot'?'':'5 6'}"/>`;
+    if(b.a.has(e.id)){const x=(a.x+c.x)/2,y=(a.y+c.y)/2;lk+=`<g><circle cx="${x}" cy="${y}" r="14" fill="#0E8A4A" stroke="#fff" stroke-width="3"/><rect x="${x-5.5}" y="${y-2}" width="11" height="9" rx="1.5" fill="#fff"/><path d="M${x-3.5} ${y-2}v-3a3.5 3.5 0 0 1 7 0v3" stroke="#fff" stroke-width="1.8" fill="none"/></g>`}}
+  $('#edges').innerHTML=o;$('#locks').innerHTML=lk}
+function drawAgents(){$('#agents').innerHTML=AG.map(a=>{const st=S.agent[a.id]||'',red=a.c==='r',ring=red?'#E11D48':'#0E8A4A';
+  return`<g class="agent" data-a="${a.id}" tabindex="0" role="button" aria-label="${esc(a.n)}"><title>${esc(a.n)}: click to see what it does</title>
+  ${st?`<circle class="spin" cx="${a.x}" cy="${a.y}" r="28" fill="none" stroke="${st==='alert'?'#E11D48':ring}" stroke-width="2.6" stroke-dasharray="6 5"/>`:''}
+  <circle cx="${a.x}" cy="${a.y}" r="22" fill="${red?'#FFF1F2':'#fff'}" stroke="${ring}" stroke-width="2.6"/>
+  <text x="${a.x}" y="${a.y+5}" text-anchor="middle" style="font:700 13px 'Plus Jakarta Sans',sans-serif;fill:${red?'#E11D48':'#0B6E3B'}">${a.ab}</text>
+  ${st==='alert'?`<circle cx="${a.x+17}" cy="${a.y-17}" r="8.5" fill="#E11D48"/><text x="${a.x+17}" y="${a.y-13}" text-anchor="middle" style="font:700 11px Geist;fill:#fff">!</text>`:''}
+  <text class="lbl" x="${a.x}" y="${a.y+40}" text-anchor="middle" style="font-size:calc(13px*var(--k))">${esc(a.n)}</text></g>`}).join('');
+  $('#agents').querySelectorAll('.agent').forEach(g=>{g.onclick=e=>{e.stopPropagation();showAgent(g.dataset.a)};g.onkeydown=e=>{if(e.key==='Enter')showAgent(g.dataset.a)}})}
+function setAgent(id,st){S.agent[id]=st;drawAgents()}
+function banner(t,c){const b=$('#ban');b.textContent=t||'';b.className=c||'';b.style.display=t?'block':'none'}
+
+/* ===== Zoom ===== */
+let vb=[0,0,1600,900],zt=null;
+function setVB(v){vb=v;svg.setAttribute('viewBox',v.join(' '));svg.style.setProperty('--k',(v[2]/1600).toFixed(3));svg.classList.toggle('zoomed',v[2]<1500)}
+function zoomTo(id){if(window.FG3D)FG3D.focus(id);const z=id?ZI[id]:null;S.zone=id;const pad=24;let t=z?[z.x-pad,z.y-pad,z.w+pad*2,z.h+pad*2]:[0,0,1600,900];
+  const ar=svg.clientWidth/Math.max(1,svg.clientHeight);if(z){if(t[2]/t[3]<ar){const w=t[3]*ar;t[0]-=(w-t[2])/2;t[2]=w}else{const h=t[2]/ar;t[1]-=(h-t[3])/2;t[3]=h}}
+  const from=vb.slice(),t0=performance.now(),D=RM?1:650;cancelAnimationFrame(zt);
+  const st=n=>{const k=Math.min(1,(n-t0)/D),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;setVB(from.map((v,i)=>v+(t[i]-v)*e));if(k<1)zt=requestAnimationFrame(st)};zt=requestAnimationFrame(st);
+  $('#back').style.display=z?'block':'none';renderZones();if(z)showZone(id);else restoreView()}
+$('#back').onclick=()=>zoomTo(null);
+const nice=s=>s.charAt(0)+s.slice(1).toLowerCase();
+function renderZones(){$('#zones').innerHTML=`<button data-z="" class="${S.zone?'':'on'}">Whole factory</button>`+Z.filter(z=>z.id!=='out').map(z=>`<button data-z="${z.id}" class="${S.zone===z.id?'on':''}">${esc(nice(z.l))}</button>`).join('');
+  $('#zones').querySelectorAll('button').forEach(b=>b.onclick=()=>zoomTo(b.dataset.z||null))}
+function showZone(id){const z=ZI[id];$('#right').innerHTML=card(nice(z.l),'Zone of the factory',`<div class="plain"><b>What happens here:</b> ${esc(z.what)}</div>${z.m.length?`<ul class="lst">${z.m.map(m=>`<li><b>${esc(m.l)}</b>${esc(m.p)}${m.r?`<br><span class="risk">Risk: ${esc(m.r)}</span>`:''}</li>`).join('')}</ul>`:''}<div class="row"><button id="bZb">← Whole factory</button></div>`);$('#bZb').onclick=()=>zoomTo(null)}
+
+/* ===== Moving things ===== */
+let dots=[],panels=[],mats=[],last=0,acc=0,amb=0,macc=0,crx=0,crd=1;
+function dot(pts,col,speed,r,arr){return new Promise(res=>{const segs=[];for(let i=1;i<pts.length;i++)segs.push(Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));(arr||dots).push({pts,segs,d:0,col,speed,r:r||6,res})})}
+function at(d){let k=d.d,i=0;while(i<d.segs.length&&k>d.segs[i]){k-=d.segs[i];i++}if(i>=d.segs.length)return null;const p=d.pts[i],q=d.pts[i+1],f=k/d.segs[i];d.si=i;d.sf=f;d.px=p[0]+(q[0]-p[0])*f;d.py=p[1]+(q[1]-p[1])*f;return[d.px,d.py]}
+const edgePts=ids=>[[NI[EI[ids[0]].f].x,NI[EI[ids[0]].f].y],...ids.map(e=>[NI[EI[e].t].x,NI[EI[e].t].y])];
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function spawn(){S.n++;const honey=S.n%6===0,good=!honey&&rnd()>.12;const p={x:honey?1330:700,good,honey,score:good?.86+rnd()*.13:.42+rnd()*.26,dec:null,t:0};if(!good&&!honey&&S.advNext){p.adv=true;p.score=.93;S.advNext=false}panels.push(p);if(honey)S.honeyIn++}
+function decide(p){S.inspected++;
+  if(p.adv){p.dec='hold';setAgent('ag','alert');say('ag','The AI said this panel is fine (0.93), but a cleaned-up copy of the same photo shows a crack (0.51). Someone doctored the photo.');raise('adv');return}
+  p.dec=p.score>=S.T?'pass':'fail';
+  if(p.honey){if(p.dec==='fail')S.honeyCaught++;else{S.honeyPassed++;if(S.attack==='thr')raise('thr')}}
+  if(p.dec==='pass'&&!p.good&&!p.honey&&S.attack==='thr')S.escaped++;
+  if(p.dec==='fail'&&S.tamperNext){S.tamperNext=false;setAgent('xg','alert');dot([[1400,Y],[NI.mes.x,NI.mes.y]],'#E11D48',300,7);say('xg','The QC camera said REJECT, but the records received PASS. The tamper seal broke on the way.');raise('tamper')}
+  renderLeft()}
+function frame(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;S.clock+=dt*6;
+  acc+=dt;if(acc>1.0){acc=0;spawn()}
+  macc+=dt;if(macc>1.3){macc=0;dot([[220,470],[600,470],[600,430],[780,430]],'#9CA3AF',150,6,mats);dot([[560,760],[700,760],[700,560],[850,560],[850,Y-24]],'#7C4A2D',150,5,mats)}
+  amb+=dt;if(amb>1.1){amb=0;const f=FLOWS[Math.floor(rnd()*FLOWS.length)];if(flowOk(f,S.applied?S.fix:[]))dot(edgePts(f.e),'#10B981',220,5)}
+  let o='';
+  for(const arr of[mats,dots])for(const d of arr){d.d+=d.speed*dt;const p=at(d);if(!p){d.done=true;d.res();continue}o+=arr===dots?`<circle cx="${p[0]}" cy="${p[1]}" r="${d.r+5}" fill="${d.col}" opacity=".18"/><circle cx="${p[0]}" cy="${p[1]}" r="${d.r}" fill="${d.col}"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="${d.r}" fill="${d.col}"/>`}
+  mats=mats.filter(d=>!d.done);dots=dots.filter(d=>!d.done);
+  for(const p of panels){let x,y;
+    if(p.dec===null){p.x+=80*dt;if(p.x>=1400)decide(p);x=p.x;y=Y;p.ph='line'}
+    else{p.t+=dt;if(p.dec==='pass'){const s=p.t*90;if(s<60){x=1400+s;y=Y;p.ph='line'}else if(s<290){x=1460;y=Y+(s-60);p.ph='south'}else{x=1460-(s-290);y=700;p.ph='truck'}}else{x=1400+Math.min(100,p.t*80);y=Y+Math.min(92,p.t*70);p.ph='reject'}p.gone=p.t>(p.dec==='pass'?3.6:2)}
+    const bad=p.dec==='pass'&&!p.good,inC=x>1045&&x<1235&&p.dec===null;p.px=x;p.py=y;p.bad=bad;p.inC=inC;
+    if(p.honey)o+=`<polygon points="${hex(x,y,13)}" fill="#F59E0B" stroke="${bad?'#E11D48':'#B45309'}" stroke-width="${bad?4:1.5}"/>`;
+    else o+=`<rect x="${x-20}" y="${y-11}" width="40" height="22" rx="2" fill="${p.dec==='hold'?'#FDE68A':inC?'#C9C2B4':'#B8B2A6'}" stroke="${bad?'#E11D48':'#6B6A75'}" stroke-width="${bad?3.5:1.2}"/>${p.good?'':`<path d="M${x-8} ${y-9}l5 7-3 4 6 7" stroke="#595C70" stroke-width="1.3" fill="none"/>`}`;
+    if(bad)o+=`<text class="lbl" x="${x+80}" y="${y-18}" text-anchor="middle" style="fill:#E11D48">${p.honey?'Honey-Sample passed!':'faulty panel passed'}</text>`}
+  panels=panels.filter(p=>!p.gone);
+  o+=`<text class="lbl" x="1400" y="${Y-58}" text-anchor="middle" style="fill:${S.T<.8?'#E11D48':'#0B6E3B'}">QC strictness ${S.T.toFixed(2)} · ${clockStr()}</text>`;
+  crx+=crd*60*dt;if(crx>480||crx<0)crd*=-1;$('#crane').innerHTML=`<rect x="${720+crx}" y="672" width="16" height="196" fill="#F59E0B" opacity=".85"/><rect x="${704+crx}" y="760" width="48" height="12" fill="#B8B2A6" stroke="#6B6A75"/>`;
+  $('#dyn').innerHTML=o;requestAnimationFrame(frame)}
+
+/* ===== Side panel ===== */
+function renderLeft(){
+  const st=[['Panels checked',S.inspected],['Honey-Samples caught',`${S.honeyCaught}/${S.honeyIn}`],['Faulty panels passed',S.escaped,S.escaped>0],['Ways in found',S.ways==null?'–':S.ways,S.ways>0],['Padlocks added',S.applied?S.fix.length:0],['Your approvals',S.approvals]];
+  $('#stats').innerHTML=st.map(([l,v,r])=>`<li><b class="${r?'r':''}">${esc(v)}</b>${esc(l)}</li>`).join('');
+  const trust=S.attack?Math.max(20,100-S.honeyPassed*35-S.escaped*4):100;
+  $('#ringTxt').textContent=trust;$('#ringArc').setAttribute('stroke-dasharray',`${170*trust/100} 170`);$('#ringArc').setAttribute('stroke',trust<70?'#E11D48':'#10B981');
+  const[t,c]=S.pending?['Needs your approval','wait']:S.attack?['Under attack','bad']:['Running '+clockStr(),'ok'];
+  $('#ltag').textContent=t;$('#ltag').className='tag mono '+c;$('#status').textContent=t;$('#status').className='pill mono '+c}
+const STEPS=[
+{k:'Line running',plain:'Concrete is mixed, poured over steel cages into moulds, cured, then every panel is photographed in the quality lab. The AI decides pass or reject. Every 6th item is a Honey-Sample (orange hexagon): a panel we already know is faulty. If one ever passes, the quality check is lying.'},
+{k:'2am attack',plain:'A criminal uses the batching supplier’s laptop to slip in through the vendor VPN and quietly makes the quality check less strict (0.80 down to 0.35). Nothing breaks and no alarm rings in a normal factory. Faulty panels could end up in a real building.'},
+{k:'You approve',plain:'Two clues agree (an unsigned settings change, and a Honey-Sample that passed), so the Coordinator raises an alarm and asks you. Nothing changes until a human says yes.'},
+{k:'Find ways in',plain:'How did they get in, and what other doors are open? The red agent (pretend burglar) tries every route on our copy of the factory, never the real one.'},
+{k:'Find the fix',plain:'The blue fixer (the locksmith) tries every combination of fixes on the copy. It throws out fixes that would stop normal work, then picks the fewest padlocks that shut every door.'},
+{k:'Test the fix',plain:'The padlocks go on the copy only. The red agent tries again and bounces off. Green dots show normal work (supplier support, engineers, the nightly AI update) still flowing.'},
+{k:'More attacks',plain:'The red agent tries other tricks: changing a result on its way to the records, doctoring a panel photo to hide a crack, and poisoning the AI’s training. Each guard catches its own kind.'},
+{k:'Practice rounds',plain:'Like sparring practice. The red agent invents new tricks each round; every trick that slips past teaches a guard a new clue. We score on tricks it has never seen, so the result is fair.'},
+{k:'Report',plain:'The Explainer writes it all up in plain English for the plant manager, the client and the auditor, linked to the security rulebooks factories are measured against.'}];
+const R=()=>$('#right');
+function card(title,sub,body,cls){return`<div class="card ${cls||''}"><h3>${esc(title)}</h3>${sub?`<div class="sub">${esc(sub)}</div>`:''}${body}</div>`}
+const plainBox=i=>`<div class="plain"><b>In plain words:</b> ${esc(STEPS[i].plain)}</div>`;
+function showIntro(){S.view='intro';R().innerHTML=card('What you are looking at','A copy of a precast concrete and steel factory, running live',`${plainBox(0)}<p>The round badges are AI agents, each with one job:</p><ul class="lst">${AG.map(a=>`<li><b>${esc(a.n)}</b>${esc(a.does.split('. ')[0])}.</li>`).join('')}</ul>`)}
+function showStep(i,extra){S.view='step';S.vi=i;S.vx=extra||'';R().innerHTML=card(`Step ${i+1}: ${STEPS[i].k}`,'',plainBox(i)+(extra||''))}
+function showAgent(id){const a=AGI[id];R().innerHTML=card(a.n,'What this agent is for',`<div class="plain">${esc(a.does)}</div><p class="sub">Right now: ${esc(S.agent[id]==='alert'?'raised a warning':S.agent[id]==='busy'?'working':'watching')}</p><div class="row"><button id="bBack">Back</button></div>`);$('#bBack').onclick=()=>restoreView()}
+function showNode(id){const n=NI[id],b=blocks(S.applied?S.fix:[]),es=E.filter(e=>e.f===id||e.t===id);
+  R().innerHTML=card(n.l,n.crown?'Treasure: what an attacker wants':'Part of the factory network',`<div class="plain"><b>What it does:</b> ${esc(n.s.charAt(0).toUpperCase()+n.s.slice(1))}.</div>${es.length?`<p class="sub" style="margin:8px 0 2px">Connections (${es.length})</p><ul class="lst">${es.map(e=>{const o=NI[e.f===id?e.t:e.f];return`<li><b>${e.f===id?'→':'←'} ${esc(o.l)}</b>${esc(e.w)}${b.a.has(e.id)?'<br><span class="okc">Padlocked</span>':S.edgeMode[e.id]==='atk'?'<br><span class="no">Used by the attacker</span>':''}</li>`}).join('')}</ul>`:''}<div class="row"><button id="bBack">Back</button></div>`);$('#bBack').onclick=()=>restoreView()}
+function restoreView(){if(S.pending)renderInc();else if(S.view==='report')renderReport();else if(S.view==='learn')renderLearn();else if(S.view==='fix')renderFix();else if(S.view==='paths')renderPaths();else if(S.view==='step')showStep(S.vi,S.vx);else showIntro()}
+
+/* ===== Attacks and alarms ===== */
+const INC={
+ thr:()=>({t:'The quality check is lying',who:'Settings guardian + Honey-Sample',p:'Someone made the quality check less strict (0.80 → 0.35) from an unknown laptop at 02:07. Faulty panels started passing, and a Honey-Sample we know is faulty just got through. That is proof, not a guess.',sig:['Settings changed with no signature','Unknown device, middle of the night','Honey-Sample got through'],act:'Put the strictness back to 0.80 and hold lot 2231 for re-testing',tech:'ATT&CK for ICS T0836 Modify Parameter'}),
+ adv:()=>({t:'A doctored photo tried to hide a crack',who:'AI guardian',p:'The AI said "fine" (0.93) but a cleaned-up copy of the same photo shows a crack (0.51). The panel is on hold.',sig:['Cleaned-up copy disagrees','Confidence unusually high'],act:'Reject the panel and keep the photo as a known attack',tech:'MITRE ATLAS AML.T0043 Craft Adversarial Data'}),
+ tamper:()=>({t:'A QC result was changed on its way to the records',who:'Records guardian',p:'The camera said REJECT. The records got PASS. The tamper seal broke in between.',sig:['Tamper seal broken','Camera log and records disagree'],act:'Restore the record from the camera log and check that network link',tech:'ATT&CK for ICS T0832 Manipulation of View'}),
+ poison:()=>({t:'Tonight’s AI update was poisoned',who:'AI guardian',p:'12% of the cracked-panel training photos were relabelled as "fine". In a safe test, the new AI let 9 of 32 Honey-Samples through. The update is blocked.',sig:['Mix of labels shifted','New AI fails Honey-Samples in testing'],act:'Keep the old AI and require a second engineer to OK labels',tech:'MITRE ATLAS AML.T0020 Poison Training Data'})};
+async function launch(id){setAgent('red','busy');
+  if(id==='thr'){S.clock=2*60;banner('02:00 · the supplier laptop connects to the vendor VPN','bad');say('red','Using the batching supplier’s laptop to get in through the vendor VPN gate.');
+    for(const e of USED){S.edgeMode[e]='atk';drawEdges();await dot(edgePts([e]),'#E11D48',RM?3000:170,8)}
+    S.T=.35;S.attack='thr';S.clock=2*60+7;banner('02:07 · quality-check strictness changed 0.80 → 0.35','bad');setAgent('rg','alert');
+    say('red','Lowered the quality-check strictness from 0.80 to 0.35. No crash, no alarm.');say('rg','Settings changed at 02:07 with no signature, from unknown device LAPTOP-7F3A. One clue so far, so I keep watching.');renderLeft()}
+  if(id==='adv'){S.advNext=true;say('red','Adding invisible noise to a cracked panel’s photo so the AI calls it fine.')}
+  if(id==='tamper'){S.tamperNext=true;say('red','Rewriting the next REJECT to PASS before it reaches the records.')}
+  if(id==='poison'){S.edgeMode.e11='hot';drawEdges();await dot(edgePts(['e11']),'#E11D48',RM?3000:200,8);setAgent('ag','alert');
+    say('red','Relabelled 140 cracked-panel photos as fine before tonight’s AI update.');say('ag','The label mix jumped, and the new AI lets 9 of 32 Honey-Samples through in testing.');raise('poison')}}
+function raise(id){if(S.incidents.some(i=>i.id===id&&!i.closed))return;const inc={id,...INC[id](),at:clockStr()};S.incidents.push(inc);setAgent('co','alert');
+  say('co',`Two clues agree. Alarm: ${inc.t}.`);if(!S.pending){S.pending=inc;renderInc()}renderLeft()}
+function renderInc(){const i=S.pending;if(!i)return;banner('Needs your approval','wait');
+  R().innerHTML=card('Needs your approval',`${i.who} · ${i.at}`,`<p><b>${esc(i.t)}.</b> ${esc(i.p)}</p><p class="sub" style="margin:8px 0 2px">Why we are sure</p><ul>${i.sig.map(s=>`<li>${esc(s)}</li>`).join('')}</ul><span class="chip">${esc(i.tech)}</span><p><b>Suggested:</b> ${esc(i.act)}.</p><div class="row"><button class="dark" id="bAp">Approve</button><button id="bNo">False alarm</button></div>`,'ask')+(i.id==='thr'?plainBox(2):'');
+  $('#bAp').onclick=()=>approve(true);$('#bNo').onclick=()=>approve(false);renderLeft()}
+let approveWait=null;
+function approve(yes){const i=S.pending;if(!i)return;i.closed=true;
+  if(yes){S.approvals++;say('you','Approved: '+i.act+'.');
+    if(i.id==='thr'){S.T=.8;S.attack=null;S.prevented=S.escaped+24;USED.forEach(e=>delete S.edgeMode[e]);i.done=`Strictness back to 0.80. Lot 2231 held: ${S.prevented} faulty panels stopped before reaching a building site (example figure).`}
+    else{i.done=i.act+'. Done.';delete S.edgeMode.e11}drawEdges();say('co',i.done)}
+  else{say('you','Marked as a false alarm.');i.done='Closed as false alarm.'}
+  for(const a of['rg','ag','xg','co','red'])S.agent[a]='';drawAgents();banner('');
+  S.pending=S.incidents.find(x=>!x.closed)||null;if(S.pending)renderInc();else R().innerHTML=card('Handled',i.t,`<p class="okc">${esc(i.done)}</p>`);renderLeft();
+  if(approveWait){const f=approveWait;approveWait=null;f()}}
+
+/* ===== Red agent ===== */
+async function runRed(){setAgent('red','busy');S.view='paths';banner('Red agent is trying every route on the copy of the factory','bad');
+  const P=findPaths([]);S.paths=P;S.ways=0;renderPaths();
+  for(const p of P){p.forEach(e=>S.edgeMode[e]='hot');drawEdges();await dot(edgePts(p),'#E11D48',RM?6000:700,6);S.ways++;renderLeft();renderPaths()}
+  USED.forEach(e=>S.edgeMode[e]='atk');drawEdges();setAgent('red','');banner(`${P.length} ways in found. The attacker needed only one.`,'bad');
+  say('red',`Found ${P.length} different routes from outside to the three treasures (settings, AI, records).`)}
+function renderPaths(){const P=S.paths||[],n=S.ways||0;R().innerHTML=card(`${n} ways in found`,'Red agent, on the copy of the factory',`${plainBox(3)}<p>The treasures (dashed green circles, server room) are the <b>mix and QC settings</b>, the <b>AI crack checker</b>, and the <b>QC records</b>.</p><ul class="lst">${P.slice(0,Math.min(n,6)).map(p=>`<li>${p.join()===USED.join()?'<span class="no">Used at 02:07: </span>':''}${esc(pathText(p))}</li>`).join('')}</ul>${n>6?`<p class="sub">…and ${n-6} more, in red on the map.</p>`:''}`)}
+
+/* ===== Blue fixer ===== */
+async function runBlue(){if(!S.paths)await runRed();setAgent('bf','busy');S.view='fix';banner('Blue fixer is trying combinations of padlocks on the copy','');
+  const r=blueSearch();S.blue=r;S.fix=r.best.set;for(let k=0;k<r.tried;k+=31){S.tryN=k;renderFix();await sleep(RM?0:25)}S.tryN=r.tried;renderFix();
+  for(const id of['n2','n1']){const f=FI[id];Object.keys(f.fx).forEach(e=>S.edgeMode[e]='hot');drawEdges();banner(`Thrown out: "${f.l}" would stop normal work`,'bad');await sleep(RM?200:1600);Object.keys(f.fx).forEach(e=>delete S.edgeMode[e]);USED.forEach(e=>S.edgeMode[e]='atk');drawEdges()}
+  say('bf',`Tried ${r.tried} combinations. Smallest safe fix: ${S.fix.length} padlocks.`);setAgent('bf','');banner(`Smallest safe fix: ${S.fix.length} padlocks`,'');renderFix()}
+function renderFix(){const tried=S.tryN||0,done=S.blue&&tried>=S.blue.tried,rej=FIX.filter(f=>f.naive).map(f=>({f,br:FLOWS.filter(x=>!flowOk(x,[f.id]))}));
+  R().innerHTML=card(done?`${S.fix.length} padlocks shut all ${S.paths0||S.paths.length} doors`:'Looking for the smallest fix…',`Tried ${tried} of ${S.blue?S.blue.tried:'…'} combinations`,`${plainBox(4)}${done?`<p class="sub" style="margin-bottom:2px">Chosen padlocks</p><ol>${S.fix.map(i=>`<li>${esc(FI[i].l)} <span class="chip">${esc(FI[i].std)}</span></li>`).join('')}</ol><p class="sub" style="margin-bottom:2px">Thrown out because they stop normal work</p><ul>${rej.map(x=>`<li>${esc(x.f.l)}: <span class="no">breaks ${esc(x.br.map(b=>b.l.toLowerCase()).join(' and '))}</span></li>`).join('')}</ul>${S.verified?`<p class="sub" style="margin-bottom:2px">Test on the copy</p><ul class="lst"><li class="okc">Ways in: ${S.paths0} → 0</li>${FLOWS.map(f=>`<li>${flowOk(f,S.fix)?'<span class="okc">Still works:</span>':'<span class="no">Broken:</span>'} ${esc(f.l)}</li>`).join('')}</ul><p>Ready for a human to approve on the real plant.</p>`:''}`:''}`)}
+async function verify(){if(!S.blue)await runBlue();S.paths0=S.paths.length;S.applied=true;S.edgeMode={};drawEdges();renderLeft();setAgent('red','busy');banner('Padlocks on. Red agent tries again…','');
+  for(const p of findPaths([]).slice(0,6)){const b=blocks(S.fix),stop=p.findIndex(e=>b.a.has(e)),pts=edgePts(p.slice(0,stop+1)),l=pts.length;pts[l-1]=[(pts[l-2][0]+pts[l-1][0])/2,(pts[l-2][1]+pts[l-1][1])/2];await dot(pts,'#E11D48',RM?6000:750,6)}
+  S.paths=findPaths(S.fix);S.ways=S.paths.length;renderLeft();setAgent('red','');say('red',`Tried again: ${S.ways} ways in left (was ${S.paths0}).`);banner('Red agent blocked. Checking normal work still flows…','');
+  for(const f of FLOWS){f.e.forEach(e=>S.edgeMode[e]='flow');drawEdges();await dot(edgePts(f.e),'#10B981',RM?6000:450,7);f.e.forEach(e=>delete S.edgeMode[e]);drawEdges()}
+  S.verified=true;S.view='fix';renderFix();banner(`0 ways in · all ${FLOWS.length} normal jobs still work`,'');say('bf',`All ${FLOWS.length} normal jobs still work. Ready for your approval on the real plant.`)}
+
+/* ===== Practice rounds ===== */
+const SIG={unsigned:'Unsigned change',dev:'Unknown device',hour:'Odd hours',jump:'Big settings jump',honey:'Honey-Sample got through',hash:'Tamper seal broken',mis:'Camera log ≠ records',lag:'Odd delay before saving',den:'Cleaned-up photo disagrees',conf:'Unusual confidence',sm:'Second AI disagrees',label:'Label mix shifted',hpr:'New AI fails Honey-Samples'};
+const STRONG=new Set(['honey','hpr']);
+const FAM={recipe:{g:'Settings guardian',tells:{unsigned:.5,dev:.6,hour:.5,jump:.5}},adv:{g:'AI guardian',tells:{den:.75,conf:.6,sm:.7}},tamper:{g:'Records guardian',tells:{hash:.75,mis:.7,lag:.6}},poison:{g:'AI guardian (training)',tells:{label:.6,hpr:.7}}};
+const BEN={recipe:{unsigned:.03,dev:.08,hour:.3,jump:.15},adv:{den:.06,conf:.15,sm:.05},tamper:{hash:.01,mis:.04,lag:.1},poison:{label:.2,hpr:.02}};
+function mk(f,p,r,ben){const t=new Set();for(const[k,v]of Object.entries(p))if(r()<v)t.add(k);if(!ben&&f==='recipe'&&(t.has('jump')?r()<.9:r()<.35))t.add('honey');return{f,tells:t}}
+const caught=(ev,w)=>{let s=0;for(const t of ev.tells)if(w[ev.f].has(t))s+=STRONG.has(t)?2:1;return s>=2};
+async function runLearning(){S.view='learn';setAgent('red','busy');setAgent('co','busy');
+  let s1=11;const r1=()=>(s1=s1*16807%2147483647)/2147483647;let s2=99;const r2=()=>(s2=s2*16807%2147483647)/2147483647;
+  const fams=Object.keys(FAM),hold=[],ben=[];for(let i=0;i<200;i++){const f=fams[i%4];hold.push(mk(f,FAM[f].tells,r2))}for(let i=0;i<200;i++){const f=fams[i%4];ben.push(mk(f,BEN[f],r2,1))}
+  const w={recipe:new Set(['unsigned','honey']),adv:new Set(['conf','den']),tamper:new Set(['mis']),poison:new Set(['label'])};
+  const redP=JSON.parse(JSON.stringify(Object.fromEntries(fams.map(f=>[f,FAM[f].tells]))));
+  const score=()=>({c:Math.round(100*hold.filter(a=>caught(a,w)).length/200),fa:Math.round(100*ben.filter(a=>caught(a,w)).length/200)});
+  const rounds=[{r:0,...score(),learned:[]}];S.learn={rounds};renderLearn();const all=findPaths([]);
+  for(let r=1;r<=8;r++){const train=[];for(let i=0;i<40;i++){const f=fams[i%4];train.push(mk(f,redP[f],r1))}const learned=[],cand=[];
+    for(const f of fams){const miss=train.filter(a=>a.f===f&&!caught(a,w));const cnt={};for(const m of miss)for(const t of m.tells)if(!w[f].has(t))cnt[t]=(cnt[t]||0)+1;for(const[t,n]of Object.entries(cnt))cand.push([f,t,n])}
+    cand.sort((a,b)=>b[2]-a[2]);for(const[f,t]of cand){w[f].add(t);if(ben.filter(a=>caught(a,w)).length/200<=.05){learned.push(`${FAM[f].g} learned to watch for "${SIG[t]}"`);break}w[f].delete(t)}
+    for(const f of fams)for(const t of Object.keys(redP[f]))if(train.some(a=>a.f===f&&caught(a,w)&&a.tells.has(t)))redP[f][t]=Math.max(.15,redP[f][t]-.04);
+    rounds.push({r,...score(),learned});for(let k=0;k<3;k++)dot(edgePts(all[Math.floor(r1()*all.length)]),'#E11D48',900,5);renderLearn();banner(`Practice round ${r} of 8`,'');await sleep(RM?50:800)}
+  setAgent('red','');setAgent('co','');const a=rounds[0],z=rounds[8];say('co',`After 8 practice rounds: caught ${a.c}% → ${z.c}% of tricks never seen before. False alarms: ${z.fa}%.`);banner(`Practice: ${a.c}% → ${z.c}% of new tricks caught`,'')}
+function renderLearn(){const R0=S.learn.rounds,z=R0[R0.length-1];
+  R().innerHTML=card(`Caught ${R0[0].c}% → ${z.c}% of new tricks`,`${R0.length-1} of 8 rounds · false alarms ${z.fa}%`,`${plainBox(7)}<svg id="chart" aria-label="Catch rate per round"></svg><p class="sub">Green = tricks caught. Red = false alarms on normal events. Scored on 200 tricks the red agent never trained on.</p><ul class="lst">${R0.flatMap(r=>r.learned).map(s=>`<li>${esc(s)}</li>`).join('')}</ul>${z.r===8?'<p class="sub">Tricks still missed leave only one weak clue. Honey-Samples and people cover those.</p>':''}`);
+  const s=$('#chart'),W=s.clientWidth||280,H=170,ml=34,mr=12,mt=10,mb=22,x=i=>ml+i*(W-ml-mr)/8,y=v=>mt+(100-v)*(H-mt-mb)/100;
+  let o='';for(const v of[0,50,100])o+=`<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="#ECECF2"/><text x="${ml-6}" y="${y(v)+4}" text-anchor="end" style="font-size:11px;fill:#8A8DA2">${v}%</text>`;
+  for(const i of[0,8])o+=`<text x="${x(i)}" y="${H-6}" text-anchor="${i?'end':'start'}" style="font-size:11px;fill:#8A8DA2">${i?'round 8':'start'}</text>`;
+  const ln=(k,c)=>`<path d="${R0.map((d,i)=>(i?'L':'M')+x(i)+' '+y(d[k])).join('')}" fill="none" stroke="${c}" stroke-width="2.5"/>`+R0.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[k])}" r="3.5" fill="${c}"/>`).join('');
+  s.innerHTML=o+ln('c','#10B981')+ln('fa','#E11D48')}
+
+/* ===== Report ===== */
+function writeReport(){setAgent('ex','busy');S.view='report';const all=findPaths([]).length,lr=S.learn&&S.learn.rounds,r=[];
+  r.push('FACTORY GUARDIAN REPORT: Precast Plant 2 (simulated)',`Evidence chain head: ${S.lastHash.slice(0,16)}…`,'');
+  r.push('1. WHAT HAPPENED',S.incidents.length?`At 02:07 someone used the batching supplier's laptop to make the quality check less strict (0.80 to 0.35). Production kept running, so nobody would normally notice. A Honey-Sample (a panel we know is faulty) passed, which proved the check was lying. A plant engineer approved putting the setting back, and lot 2231 was held: ${S.prevented} faulty panels stopped before reaching a building site (example figure).`:'No alarms yet.','');
+  r.push('2. ALARMS');for(const i of S.incidents)r.push(`- ${i.at} ${i.t}. ${i.p} Clues: ${i.sig.join('; ')}. ${i.tech}. Outcome: ${i.closed?i.done:'waiting for approval'}`);
+  r.push('','3. HOW THEY GOT IN','Route used: '+pathText(USED));for(const e of USED)r.push(`  - ${EI[e].w} (${EI[e].tech})`);
+  r.push(`The red agent found ${all} different routes in. Fixing only the one used would leave ${all-1} open.`,'');
+  r.push('4. THE FIX, TESTED ON THE COPY FIRST');if(S.blue){r.push(`The blue fixer tried ${S.blue.tried} combinations and chose ${S.fix.length} padlocks:`);for(const id of S.fix)r.push(`  - ${FI[id].l} [${FI[id].std}]`);
+    r.push('Thrown out: "Unplug the SCADA screen" and "Switch off the vendor VPN", because each stops normal work.');
+    r.push(`Test on the copy: ways in ${all} → ${findPaths(S.fix).length}. Normal jobs still working: ${FLOWS.filter(f=>flowOk(f,S.fix)).length} of ${FLOWS.length}.`);
+    r.push('Also worth doing later: 2-step login on the vendor VPN, block office-to-factory remote control, virus-scan USB files.')}else r.push('Not run yet.');
+  r.push('','5. HONEY-SAMPLE TRUTH CHECK',`${S.honeyIn} Honey-Samples sent through, ${S.honeyCaught} correctly rejected, ${S.honeyPassed} got through (each one = proof of tampering). ${S.inspected} panels checked.`);
+  r.push('','6. ARE THE GUARDS GETTING BETTER?',lr?`After 8 practice rounds, guards caught ${lr[0].c}% → ${lr[8].c}% of tricks never seen before, with ${lr[8].fa}% false alarms.`:'Not run yet.');
+  r.push('','7. STANDARDS','- MITRE ATT&CK for ICS: T0822, T0859, T0836, T0832, T0847','- MITRE ATLAS (AI attacks): AML.T0043, AML.T0020','- IEC 62443-3-3: SR 1.13 remote access, SR 2.1 authorisation, SR 3.1 integrity in transit, SR 3.2 malware protection, SR 3.4 software/information integrity, SR 5.1/5.2 network zones, SR 2.8 audit log','- Malaysia Cyber Security Act 2024: supports risk-assessment and audit duties if the company is designated NCII');
+  r.push('','8. SAFETY','Only the simulated plant and its copy were attacked. A human approved every action.');
+  S.report=r.join('\n');say('ex','Report written for the plant manager and auditors.');setAgent('ex','');banner('Report ready','');renderReport()}
+function renderReport(){R().innerHTML=card('Report for the manager and auditor','Written by the Explainer',`${plainBox(8)}<div class="row" style="margin:0"><button id="bCopy">Copy report</button><span id="cp" class="sub" style="align-self:center;margin:0"></span></div><pre id="rep"></pre>`);$('#rep').textContent=S.report;
+  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(S.report);$('#cp').textContent='Copied.'}catch(_){$('#cp').textContent='Copy blocked here. Select the text instead.'}}}
+
+/* ===== Scripted demo ===== */
+const waitInc=async id=>{for(let i=0;i<300&&!S.incidents.some(x=>x.id===id);i++)await sleep(100)};
+const RUN=[
+async()=>{zoomTo(null);showStep(0);banner('Plant running · a Honey-Sample every 6th item','');say('co','Plant running. Every panel photographed; a Honey-Sample every 6th item.');await sleep(RM?300:3000);zoomTo('qc');showStep(0);await sleep(RM?300:5000);zoomTo(null);showStep(0);say('co',`${S.honeyCaught} of ${S.honeyIn} Honey-Samples rejected. The quality check is honest.`)},
+async()=>{showStep(1);await launch('thr');await waitInc('thr')},
+async()=>{if(S.pending&&S.pending.id==='thr'){renderInc();await new Promise(r=>{approveWait=r;if(S.auto)setTimeout(()=>{if(approveWait)approve(true)},4500)})}showStep(2,'<p class="okc">Approved. Settings rolled back and lot 2231 held.</p>')},
+async()=>{await runRed()},
+async()=>{await runBlue()},
+async()=>{await verify()},
+async()=>{showStep(6);for(const a of['tamper','adv','poison']){launch(a);await waitInc(a);await sleep(RM?300:3000);if(S.pending&&S.pending.id===a)approve(true);await sleep(600)}showStep(6,'<p class="okc">All three tricks caught and handled.</p>')},
+async()=>{await runLearning()},
+async()=>{writeReport()}];
+let busy=false;
+function renderSteps(){$('#steps').innerHTML=STEPS.map((s,i)=>`<li class="${i<S.step?'done':i===S.step&&(busy||S.step>0)?'on':''}"><b>${i<S.step?'✓':i+1}</b>${esc(s.k)}</li>`).join('');
+  const b=$('#bNext');b.textContent=S.step>=RUN.length?'Demo complete':busy?'Running…':S.step===0?'Start demo':'Next: '+STEPS[S.step].k;b.disabled=busy||S.step>=RUN.length}
+async function next(){if(busy||S.step>=RUN.length)return;busy=true;const st=S;renderSteps();if(S.step>0&&S.zone)zoomTo(null);await RUN[S.step]();if(st!==S)return;S.step++;busy=false;renderSteps()}
+$('#bNext').onclick=()=>next();
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')next();if(e.key==='Escape')zoomTo(null)});
+$('#bAuto').onclick=async()=>{if(S.auto)return;S.auto=true;$('#bAuto').disabled=true;const st=S;while(st===S&&S.step<RUN.length){await next();await sleep(RM?300:1500)}};
+function reset(){seed=7;S=fresh();dots=[];panels=[];mats=[];approveWait=null;busy=false;$('#feed').innerHTML='';$('#bAuto').disabled=false;setVB([0,0,1600,900]);$('#back').style.display='none';drawStatic();renderZones();banner('');renderLeft();renderSteps();showIntro();
+  if(window.FG3D)FG3D.focus(null);
+  say('co',`Copy of the plant loaded: ${Z.length-1} zones, ${E.length} network connections, ${FLOWS.length} normal jobs that must keep working.`)}
+$('#bReset').onclick=reset;
+/* Read-only bridge for the 3D view: it draws this state, it never changes it */
+window.FG={Z,N,E,AG,FLOWS,Y,NI,RM,blocks,zoomTo,showAgent,showNode,clockStr,get S(){return S},get panels(){return panels},get dots(){return dots},get mats(){return mats},get crx(){return crx}};
+reset();requestAnimationFrame(frame);
+}
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+/* ===== 3D digital twin =====
+   Draws the same live state as the 2D map (window.FG). It never runs plant logic of its own.
+   If three.js (needs internet) or WebGL is missing, the 2D map simply stays on. */
+(async()=>{
+const FG=window.FG;if(!FG)return;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mapEl=$('.map'),host=$('#three'),sw=$('#vsw'),camsEl=$('#cams'),tip=$('#tip3');
+const b3=sw.querySelector('[data-v="3d"]'),b2=sw.querySelector('[data-v="2d"]');
+let mode='2d',ready=false;
+const pref=()=>{try{return localStorage.getItem('fg-view')}catch(_){return null}};
+function setMode(m,save){
+  if(m==='3d'&&!ready)return;mode=m;
+  mapEl.classList.toggle('is3d',m==='3d');
+  for(const[b,v]of[[b3,'3d'],[b2,'2d']]){b.classList.toggle('on',m===v);b.setAttribute('aria-pressed',String(m===v))}
+  $('#lg3').style.display=m==='3d'?'':'none';
+  if(save)try{localStorage.setItem('fg-view',m)}catch(_){}
+  if(m==='3d'){resize();focus(FG.S.zone,true)}else tip.style.display='none'}
+sw.querySelectorAll('button').forEach(b=>b.onclick=()=>setMode(b.dataset.v,true));
+
+/* --- load three.js; on any failure keep the 2D map --- */
+let T,OrbitControls,CSS2DRenderer,CSS2DObject,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,RoomEnvironment;
+try{
+  const probe=document.createElement('canvas');if(!(probe.getContext('webgl2')||probe.getContext('webgl')))throw new Error('WebGL is not available');
+  const A='three/addons/';
+  T=await import('three');
+  const m=await Promise.all(['controls/OrbitControls.js','renderers/CSS2DRenderer.js','postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js','environments/RoomEnvironment.js'].map(u=>import(A+u)));
+  ({OrbitControls}=m[0]);({CSS2DRenderer,CSS2DObject}=m[1]);({EffectComposer}=m[2]);({RenderPass}=m[3]);({UnrealBloomPass}=m[4]);({OutputPass}=m[5]);({RoomEnvironment}=m[6]);
+}catch(err){console.warn('3D view could not load, so the 2D map stays on.',err);b3.title='3D needs an internet connection and WebGL. Showing the 2D map.';return}
+
+/* 2D map pixels -> metres. 1 px = 5 cm, so the plant is 80 m x 45 m. */
+const SC=.05,V=(px,py,h=0)=>new T.Vector3((px-800)*SC,h,(py-450)*SC);
+const Y=FG.Y,RM=FG.RM,NI=FG.NI,BELT=1.2;
+
+/* --- renderer, scene, camera, light --- */
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+host.appendChild(renderer.domElement);
+const labelR=new CSS2DRenderer();labelR.domElement.className='l3wrap';host.appendChild(labelR.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#060d1f');scene.fog=new T.Fog('#060d1f',140,280);
+const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.35;
+const camera=new T.PerspectiveCamera(32,1.6,.5,500);camera.position.set(0,70,55);
+const controls=new OrbitControls(camera,renderer.domElement);
+Object.assign(controls,{enableDamping:true,dampingFactor:.08,maxPolarAngle:1.36,minDistance:6,maxDistance:170,screenSpacePanning:true});
+const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4}));
+composer.addPass(new RenderPass(scene,camera));
+composer.addPass(new UnrealBloomPass(new T.Vector2(1,1),.6,.4,.9));
+composer.addPass(new OutputPass());
+scene.add(new T.HemisphereLight('#a9c8ff','#151b2b',1.1));
+const sun=new T.DirectionalLight('#fff1dc',2.6);sun.position.set(-30,60,35);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-55,right:55,top:42,bottom:-42,near:5,far:180});sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;sun.shadow.radius=3;scene.add(sun);
+const fill=new T.DirectionalLight('#6aa6ff',.5);fill.position.set(40,30,-40);scene.add(fill);
+
+/* --- textures (drawn in code, so the file stays self-contained) --- */
+function ctex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t}
+const noise=(base,amt)=>(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);const d=g.getImageData(0,0,w,h),a=d.data;for(let i=0;i<a.length;i+=4){const n=(Math.random()-.5)*amt;a[i]+=n;a[i+1]+=n;a[i+2]+=n}g.putImageData(d,0,0)};
+const tConc=ctex(256,256,noise('#a2a2a2',34),[2,2]);
+const tConcL=ctex(128,128,noise('#e8e8e8',30));
+const tFloor=ctex(256,256,noise('#1a2236',14),[40,28]);
+const tTile=ctex(128,128,(g,w,h)=>{noise('#24314f',10)(g,w,h);g.strokeStyle='rgba(120,170,255,.3)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2)},[12,6]);
+const tLed=ctex(64,128,(g,w,h)=>{g.fillStyle='#0d1320';g.fillRect(0,0,w,h);for(let y=8;y<h;y+=12){g.fillStyle='#232c3f';g.fillRect(6,y-3,w-12,8);for(let x=12;x<w-8;x+=9){g.fillStyle=Math.random()<.7?'#22e584':Math.random()<.5?'#2ec5ff':'#f59e0b';g.fillRect(x,y,3,2)}}});
+const tPc=ctex(128,80,(g,w,h)=>{g.fillStyle='#04261a';g.fillRect(0,0,w,h);g.fillStyle='#10b981';g.fillRect(8,8,46,5);g.fillRect(8,18,30,4);g.strokeStyle='#34d399';g.lineWidth=2;g.beginPath();for(let x=8;x<w-8;x+=4)g.lineTo(x,h*.62+Math.sin(x/8)*10);g.stroke()});
+const tPlc=ctex(128,64,(g,w,h)=>{g.fillStyle='#071a12';g.fillRect(0,0,w,h);g.fillStyle='#00ff66';g.font='600 20px "IBM Plex Mono",monospace';g.fillText('MIX 0.40',10,28);g.font='500 12px "IBM Plex Mono",monospace';g.fillText('BATCH 0412  OK',10,50)});
+const tDrum=ctex(128,64,(g,w,h)=>{g.fillStyle='#c9ced6';g.fillRect(0,0,w,h);g.strokeStyle='#e0560b';g.lineWidth=10;for(let x=-64;x<w+64;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x+32,h);g.stroke()}});
+const tBoom=ctex(64,8,(g,w,h)=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#ffffff':'#e11d48';g.fillRect(i*8,0,8,h)}});
+const tCrack=ctex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='rgba(30,30,32,.9)';g.lineWidth=3;g.beginPath();g.moveTo(10,30);g.lineTo(38,22);g.lineTo(52,40);g.lineTo(80,28);g.lineTo(96,44);g.lineTo(118,36);g.stroke();g.lineWidth=1.5;g.beginPath();g.moveTo(52,40);g.lineTo(60,58);g.stroke()});
+const tDot=ctex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,h)});
+const tScada=ctex(1024,256,()=>{});tScada.repeat.x=-1;tScada.offset.x=1;
+const beltCanvas={x:null,z:null};
+for(const ax of['x','z']){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#1b1e24';g.fillRect(0,0,64,64);g.fillStyle='#3a404b';if(ax==='x')g.fillRect(0,0,12,64);else g.fillRect(0,0,64,12);beltCanvas[ax]=c}
+
+/* --- materials and shape helpers --- */
+const mc={};const MC=(c,r=.65,m=.15)=>mc[c+r+m]||(mc[c+r+m]=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m}));
+const glow=(c,k=2.4,o={})=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),toneMapped:false,...o});
+const mSteel=MC('#8d97a8',.42,.75),mDark=MC('#1e2533',.55,.45),mPaint=MC('#a9b0bb',.7,.1),mYellow=MC('#f5a623',.45,.3),mOrange=MC('#e0560b',.5,.25),mGreen=MC('#0e8a4a',.35,.4),mRubber=MC('#141619',.9,0),mDesk=MC('#3a4356',.6,.2),mRust=MC('#7c4a2d',.7,.5),mGirder=MC('#5d6675',.5,.6);
+const mGlass=new T.MeshStandardMaterial({color:'#0b1a2e',roughness:.08,metalness:.7});
+const mConc=new T.MeshStandardMaterial({color:'#bdb8ad',roughness:.92,map:tConc});
+function mesh(geo,mat,x,y,z,parent,shadow=true){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;(parent||scene).add(m);return m}
+const bx=(w,h,d,mat,x,y,z,p,sh)=>mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,p,sh);
+const cy=(rt,rb,h,mat,x,y,z,p,sh,seg=24)=>mesh(new T.CylinderGeometry(rt,rb,h,seg),mat,x,y,z,p,sh);
+function grp(px,py,h=0){const g=new T.Group();g.position.copy(V(px,py,h));scene.add(g);return g}
+const ml=[];
+function lbl(html,cls,pos,parent,center){const d=document.createElement('div');d.className='l3 '+(cls||'');d.innerHTML=html;const o=new CSS2DObject(d);o.position.copy(pos);if(center)o.center.set(center[0],center[1]);(parent||scene).add(o);if((cls||'').includes('mlb'))ml.push(o);return o}
+const mlb=(t,px,py,h)=>lbl(esc(t),'mlb',V(px,py,h));
+
+/* --- ground and zone pedestals (from Z) --- */
+mesh(new T.PlaneGeometry(220,150).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:'#0b1328',roughness:.95,map:tFloor}),0,0,0,null,false);
+const grid=new T.GridHelper(220,110,'#1f7fbf','#143457');grid.material.transparent=true;grid.material.opacity=.3;grid.position.y=.015;scene.add(grid);
+const picks=[],rims={};
+const tier=z=>z.id==='out'?'out':z.y<300?'it':z.y<600?'prod':'low';
+const pedMat={out:MC('#2a0a14',.8,.1),it:MC('#16203b',.55,.3),srv:new T.MeshStandardMaterial({color:'#ffffff',roughness:.5,metalness:.3,map:tTile}),prod:new T.MeshStandardMaterial({color:'#6a7080',roughness:.85,metalness:.1,map:tConc}),low:new T.MeshStandardMaterial({color:'#585e6a',roughness:.85,metalness:.1,map:tConc})};
+for(const z of FG.Z){const tr=tier(z),c=V(z.x+z.w/2,z.y+z.h/2),w=z.w*SC-.3,d=z.h*SC-.3;
+  const p=bx(w,.35,d,z.id==='srv'?pedMat.srv:pedMat[tr],c.x,.175,c.z,null,false);p.userData.pick={type:'zone',id:z.id};picks.push(p);
+  const rim=new T.LineSegments(new T.EdgesGeometry(p.geometry),new T.LineBasicMaterial({color:tr==='out'?'#ff2a55':'#2ec5ff',transparent:true,opacity:.35}));p.add(rim);rims[z.id]=rim;
+  lbl(esc(z.l),'zn'+(tr==='out'?' out':''),V(z.x+12,z.y+10,.36),null,[0,0]);
+  if(tr==='it')bx(w,2.6,.15,MC('#1a2647',.6,.3),c.x,1.65,c.z-d/2+.08,null,false)}
+
+/* --- network assets (from N) --- */
+function desk(g,x=0,z=0){bx(1.6,.06,.8,mDesk,x,.75,z,g);for(const[a,b]of[[-.72,-.33],[.72,-.33],[-.72,.33],[.72,.33]])bx(.05,.72,.05,mSteel,x+a,.36,z+b,g,false)}
+function monitor(g,x=0,z=0,w=.9){bx(w,.55,.05,mDark,x,1.15,z-.18,g);mesh(new T.PlaneGeometry(w-.06,.49),new T.MeshBasicMaterial({map:tPc}),x,1.15,z-.152,g,false);bx(.06,.3,.06,mDark,x,.92,z-.2,g,false)}
+function chair(g,x=0,z=0){cy(.28,.28,.08,mDark,x,.48,z,g,false);bx(.5,.55,.06,mDark,x,.8,z+.26,g,false);cy(.04,.04,.45,mSteel,x,.24,z,g,false)}
+function cabinet(g,x,accent){bx(.8,2.1,1,mDark,x,1.05,0,g);mesh(new T.PlaneGeometry(.66,1.9),new T.MeshBasicMaterial({map:tLed}),x,1.05,.501,g,false);bx(.04,1.9,.02,glow(accent,1.8),x+.36,1.05,.51,g,false)}
+let gateCur,qcCur,qcScan;const crowns=[];
+const B={
+ pc(g){desk(g);monitor(g);bx(.45,.03,.15,mDark,0,.79,.1,g,false);chair(g,0,.65);g.scale.setScalar(1.4)},
+ rack(g){cabinet(g,0,'#34d399');g.scale.setScalar(1.3)},
+ kiosk(g){bx(.7,1.5,.5,mPaint,0,.75,0,g);mesh(new T.PlaneGeometry(.5,.4),new T.MeshBasicMaterial({map:tPc}),0,1.25,.256,g,false);bx(.3,.06,.12,mDark,0,.95,.28,g,false);g.scale.setScalar(1.4)},
+ laptop(g){desk(g);bx(.5,.03,.35,mDark,0,.795,.05,g,false);const s=new T.Group();s.position.set(0,.81,-.12);s.rotation.x=-.25;g.add(s);bx(.5,.33,.02,mDark,0,.165,0,s,false);mesh(new T.PlaneGeometry(.46,.29),glow('#2ec5ff',.9),0,.165,.012,s,false);chair(g,0,.65);g.scale.setScalar(1.5)},
+ hood(g){cy(.5,.75,1.5,MC('#3b0a16',.8,.1),0,.75,0,g);mesh(new T.SphereGeometry(.42,20,14),MC('#4c0d1d',.8,.1),0,1.75,0,g);mesh(new T.SphereGeometry(.3,16,12),MC('#08080b',.9,0),0,1.7,.16,g,false);bx(.34,.06,.02,glow('#ff2a55',3),0,1.74,.47,g,false);
+   const r=mesh(new T.TorusGeometry(1.1,.05,8,48),glow('#ff2a55',2.5),0,.05,0,g,false);r.rotation.x=Math.PI/2;g.scale.setScalar(1.3)},
+ plc(g){bx(1.3,2,.7,MC('#c9ced6',.5,.3),0,1,0,g);mesh(new T.PlaneGeometry(.9,.45),new T.MeshBasicMaterial({map:tPlc}),0,1.45,.352,g,false);for(let i=0;i<4;i++)mesh(new T.SphereGeometry(.05,10,8),glow(i===3?'#f59e0b':'#00ff66',2.5),-.3+i*.2,.95,.36,g,false);g.scale.setScalar(1.2)},
+ gate(g){for(const z of[-1.7,1.7]){bx(.4,2.8,.4,mPaint,0,1.4,z,g);bx(.42,.12,.42,glow('#ff9e00',2),0,2.7,z,g,false)}
+   bx(.5,.25,3.8,mDark,0,2.95,0,g);
+   gateCur=mesh(new T.PlaneGeometry(3,2.5),glow('#ff9e00',1.4,{transparent:true,opacity:.22,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}),0,1.35,0,g,false);gateCur.rotation.y=Math.PI/2;
+   bx(.4,1.1,.4,mYellow,.6,.55,-2.2,g);bx(.12,.12,3.4,new T.MeshStandardMaterial({map:tBoom,roughness:.5}),.6,1.05,-.6,g,false)},
+ screen(g){const R=5,th=1.15;
+   mesh(new T.CylinderGeometry(R+.06,R+.06,2.6,40,1,true,Math.PI-th/2-.02,th+.04),new T.MeshStandardMaterial({color:'#0f1522',roughness:.5,metalness:.5,side:T.DoubleSide}),0,2.25,R,g);
+   mesh(new T.CylinderGeometry(R,R,2.3,40,1,true,Math.PI-th/2,th),new T.MeshBasicMaterial({map:tScada,side:T.BackSide}),0,2.25,R,g,false);
+   for(const x of[-2,2])bx(.15,1.1,.15,mDark,x,.55,-.15,g);bx(4,.8,.9,mDark,0,.4,1.7,g);bx(3.6,.03,.5,glow('#2ec5ff',.8),0,.82,1.6,g,false)},
+ none(g){const mA=MC('#0b6e3b',.4,.5);for(const z of[-1.5,1.5])bx(.3,4,.3,mA,0,2,z,g);bx(.5,.4,3.6,mA,0,4.1,0,g);
+   bx(.5,.35,.5,mDark,0,3.75,0,g,false);cy(.12,.12,.15,glow('#6ee7b7',3),0,3.53,0,g,false);
+   qcCur=mesh(new T.PlaneGeometry(2.8,2.6),glow('#00ff66',1.2,{transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}),0,2.6,0,g,false);qcCur.rotation.y=Math.PI/2;
+   qcScan=bx(.04,.04,2.8,glow('#00ff66',3),0,2.5,0,g,false)}};
+function server(g,accent){for(const x of[-.9,0,.9])cabinet(g,x,accent);bx(2.8,.08,.5,mSteel,0,2.3,0,g,false);g.scale.setScalar(1.3)}
+function crownRing(n){const r=new T.Group();r.position.copy(V(n.x,n.y,.4));scene.add(r);const m=glow('#00ff66',1.8);for(let i=0;i<20;i++){const a=i/20*Math.PI*2;const b=bx(.5,.04,.12,m,Math.cos(a)*2.7,0,Math.sin(a)*2.7,r,false);b.rotation.y=-a}crowns.push(r)}
+const tops={},pills={};
+for(const n of FG.N){const g=grp(n.x,n.y);g.userData.pick={type:'node',id:n.id};picks.push(g);
+  if(n.crown){server(g,{vault:'#2ec5ff',brain:'#a5b4fc',rack:'#34d399'}[n.k]);crownRing(n)}else B[n.k](g);
+  tops[n.id]=new T.Box3().setFromObject(g).max.y;
+  if(n.id==='qc')continue; /* its name sits inside the live QC readout below */
+  const sh={rcp:'Settings',mdl:'AI checker',mes:'Records'}[n.id];
+  const o=lbl(sh?`<span class="ln">${esc(n.l)}</span><span class="ls">${sh}</span><span class="pz"></span>`:`${esc(n.l)}<span class="pz"></span>`,'nl',V(n.x,n.y,tops[n.id]+.5));pills[n.id]=o.element.querySelector('.pz')}
+const hud=lbl('<small>QC camera + AI</small><span></span>','hud',V(1400,Y,tops.qc+1.2)),hudT=hud.element.querySelector('span');
+
+/* --- the plant itself (zones from Z, machines from Z[].m) --- */
+const belts=[],gauges=[],spin=[];
+function conveyor(pts,w,h,speed,legs=true){for(let i=1;i<pts.length;i++){const a=V(...pts[i-1]),b=V(...pts[i]),ax=Math.abs(b.x-a.x)>Math.abs(b.z-a.z)?'x':'z',len=a.distanceTo(b)+w,m=a.clone().add(b).multiplyScalar(.5),sx=ax==='x'?len:w,sz=ax==='x'?w:len;
+  bx(sx,.25,sz,mSteel,m.x,h-.2,m.z,null,false);
+  const tex=new T.CanvasTexture(beltCanvas[ax]);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(ax==='x'?len:1,ax==='x'?1:len);
+  bx(sx,.06,sz,new T.MeshStandardMaterial({map:tex,roughness:.9}),m.x,h-.04,m.z,null,false);
+  for(const s of[-1,1])bx(ax==='x'?len:.06,.12,ax==='x'?.06:len,mYellow,m.x+(ax==='z'?s*w/2:0),h+.02,m.z+(ax==='x'?s*w/2:0),null,false);
+  if(legs){const n=Math.max(1,Math.floor(len/3));for(let k=0;k<=n;k++){const f=k/n-.5;for(const s of[-1,1])bx(.1,h-.3,.1,mDark,m.x+(ax==='x'?f*(len-w):s*(w/2-.08)),(h-.3)/2,m.z+(ax==='z'?f*(len-w):s*(w/2-.08)),null,false)}}
+  belts.push({tex,ax,sg:ax==='x'?Math.sign(b.x-a.x):Math.sign(b.z-a.z),speed})}}
+/* Raw materials yard: cement silos with live level gauges, sand and gravel hoppers */
+for(const px of[200,262]){const g=grp(px,400);for(const[a,b]of[[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]])bx(.18,2.6,.18,mSteel,a,1.3,b,g);
+  cy(1.3,.25,1.6,mPaint,0,3.2,0,g);cy(1.3,1.3,5,mPaint,0,6.5,0,g);cy(.2,1.3,.6,mPaint,0,9.3,0,g);
+  for(const z of[-.22,.22])bx(.05,5,.05,mSteel,-1.38,6.5,z,g,false);for(let k=0;k<5;k++)bx(.05,.05,.44,mSteel,-1.38,4.4+k,0,g,false);
+  bx(.14,4.4,.14,MC('#0d1320',.4,.2),0,6.5,1.33,g,false);gauges.push({f:bx(.1,1,.1,glow('#00ff66',1.6),0,6.5,1.4,g,false),b:.5+.25*Math.random(),ph:Math.random()*6})}
+mlb('Cement silos',231,400,10.4);
+['#d6c7a1','#b8b2a6','#9ca3af'].forEach((c,i)=>{const g=grp(322+i*30,456);for(const[a,b]of[[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]])bx(.1,2.4,.1,mSteel,a,1.2,b,g,false);const h=mesh(new T.CylinderGeometry(.85,.25,1.4,4,1),MC(c,.95,0),0,3,0,g);h.rotation.y=Math.PI/4;bx(1.15,.08,1.15,MC(c,.95,0),0,3.66,0,g,false)});
+mlb('Sand & gravel',352,456,4.4);
+conveyor([[220,470],[600,470],[600,430],[780,430]],.8,2.1,7.5);
+/* Batching plant: mixer drum (the batching controller comes from N) */
+let drum;{const g=grp(600,505);for(const[a,b]of[[-1.3,-.8],[1.3,-.8],[-1.3,.8],[1.3,.8]])bx(.15,1.6,.15,mSteel,a,.8,b,g);bx(3.2,.15,1.9,mSteel,0,1.55,0,g,false);
+  drum=new T.Group();drum.position.set(0,2.65,0);g.add(drum);const d=mesh(new T.CylinderGeometry(1.05,1.05,2.6,32),new T.MeshStandardMaterial({map:tDrum,roughness:.45,metalness:.4}),0,0,0,drum);d.rotation.z=Math.PI/2;
+  mlb('Mixer',600,505,4.2)}
+/* Casting hall: hopper over the moulds, rebar cages arrive from the south */
+{const g=grp(780,440);for(const[a,b]of[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8]])bx(.15,3.7,.15,mSteel,a,1.85,b,g);cy(1.25,.3,1.6,mSteel,0,4.5,0,g);cy(1.28,1.28,.15,mYellow,0,5.3,0,g,false);
+  const ch=bx(.45,.08,2.1,mSteel,0,3.2,.8,g,false);ch.rotation.x=-.55;mlb('Concrete hopper',780,440,6.2)}
+{const g=grp(850,Y);for(const z of[-.82,.82])bx(6,.3,.12,mYellow,0,BELT+.15,z,g,false);for(const x of[-3,3])bx(.12,.3,1.76,mYellow,x,BELT+.15,0,g,false);mlb('Casting moulds',850,Y,2.6)}
+conveyor([[700,Y],[1460,Y]],1.6,BELT,4);conveyor([[1460,Y],[1460,672]],1.6,BELT,4.5);
+{const pts=[[560,760],[700,760],[700,560],[850,560],[850,446]];for(let i=1;i<pts.length;i++){const a=V(...pts[i-1]),b=V(...pts[i]),m=a.clone().add(b).multiplyScalar(.5),ax=Math.abs(b.x-a.x)>Math.abs(b.z-a.z),len=a.distanceTo(b)+.9;
+  bx(ax?len:.9,.03,ax?.9:len,MC('#2a3142',.8,.2),m.x,.37,m.z,null,false);for(const s of[-1,1])bx(ax?len:.04,.02,ax?.04:len,glow('#2ec5ff',.9),m.x+(ax?0:s*.45),.39,m.z+(ax?s*.45:0),null,false)}}
+/* Curing chamber: warm translucent tunnel with rising heat */
+let heat;{const g=grp(1140,Y);bx(9.6,3.4,4.2,new T.MeshStandardMaterial({color:'#ff9e00',transparent:true,opacity:.17,emissive:'#ff7a00',emissiveIntensity:.35,depthWrite:false,side:T.DoubleSide}),0,1.9,0,g,false);
+  for(let x=-4.8;x<=4.81;x+=1.6){for(const z of[-2.1,2.1])bx(.1,3.4,.1,mGirder,x,1.9,z,g,false);bx(.1,.1,4.2,mGirder,x,3.6,0,g,false)}
+  const pl=new T.PointLight('#ff9e00',40,12,2);pl.position.set(0,2.8,0);g.add(pl);
+  const n=60,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*9;pos[i*3+1]=1.4+Math.random()*2;pos[i*3+2]=(Math.random()-.5)*3.6}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
+  heat=new T.Points(geo,new T.PointsMaterial({color:new T.Color('#ff9e00').multiplyScalar(1.4),size:.6,map:tDot,transparent:true,opacity:.5,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));g.add(heat);
+  mlb('Curing chamber · 60°C, 95% humidity',1140,Y,4.4)}
+/* Quality lab: Honey-Sample dropper, strength tester, reject chute (the QC camera arch comes from N) */
+{const g=grp(1320,560);bx(1.3,1.5,1.3,MC('#3d2a10',.6,.3),0,.75,0,g);mesh(new T.CylinderGeometry(.4,.4,.2,6),glow('#f59e0b',2.2),0,1.6,0,g,false);bx(.2,.2,2,mSteel,0,1.4,-1,g,false);mlb('Honey-Sample dropper',1320,560,2.6)}
+let press;{const g=grp(1530,390);bx(1.6,.6,1.2,mPaint,0,.3,0,g);for(const x of[-.55,.55])cy(.07,.07,2.2,mSteel,x,1.7,0,g,false);bx(1.4,.2,.5,mDark,0,2.8,0,g,false);press=bx(1.3,.25,.45,mOrange,0,1.6,0,g,false);mlb('Strength tester',1530,390,3.6)}
+{const a=V(1405,486,BELT-.05),b=V(1495,558,.95),m=a.clone().add(b).multiplyScalar(.5),ch=bx(1.3,.06,a.distanceTo(b),MC('#9b1c31',.5,.4),m.x,m.y,m.z,null,false);ch.lookAt(b);
+  const g=grp(1515,574);bx(2.8,1.1,2.4,MC('#5c0f1f',.6,.3),0,.9,0,g);bx(2.9,.06,2.5,glow('#ff2a55',1.6),0,1.47,0,g,false);lbl('Reject','rej',V(1515,574,2.3))}
+/* Steel & rebar shop: bundles, CNC bender, six-axis welding robot */
+{const per=[];for(let r=0;r<4;r++)for(let c=0;c<6-r;c++)per.push([(c-(5-r)/2)*.09,.45+r*.08]);const im=new T.InstancedMesh(new T.CylinderGeometry(.035,.035,5,6).rotateZ(Math.PI/2),mRust,per.length*3),d=new T.Object3D();let k=0;
+  for(const py of[690,730,770]){const c=V(250,py);for(const[z,y]of per){d.position.set(c.x,y,c.z+z);d.updateMatrix();im.setMatrixAt(k++,d.matrix)}for(const x of[-1.8,1.8])bx(.2,.12,1,MC('#6b4a2b',.8,0),c.x+x,.4,c.z,null,false)}
+  im.castShadow=true;scene.add(im);mlb('Rebar store',250,730,1.8)}
+{const g=grp(400,730);bx(2.6,1,1.4,MC('#2d5fa8',.45,.4),0,.85,0,g);const d=cy(.45,.45,.12,mSteel,0,1.42,0,g,false);d.userData.sp=1.2;spin.push(d);bx(3,.07,.07,mRust,-1.6,1.5,0,g,false);mlb('CNC rebar bender',400,730,2.8)}
+let turret,shoulder,elbow,spark;{const g=grp(560,745);cy(.55,.65,.4,mDark,0,.55,0,g);turret=new T.Group();turret.position.y=.75;g.add(turret);cy(.42,.42,.5,mOrange,0,.25,0,turret);
+  shoulder=new T.Group();shoulder.position.y=.6;turret.add(shoulder);bx(.32,2,.32,mOrange,0,1,0,shoulder);
+  elbow=new T.Group();elbow.position.y=2;shoulder.add(elbow);bx(.26,1.6,.26,mOrange,0,.8,0,elbow);
+  const wr=new T.Group();wr.position.y=1.6;elbow.add(wr);cy(.12,.12,.3,mDark,0,.15,0,wr,false);spark=mesh(new T.SphereGeometry(.12,10,8),glow('#bfe6ff',4),0,.4,0,wr,false);
+  bx(2.4,.8,1.4,mDark,1.9,.75,0,g);bx(1.6,.5,.8,new T.MeshStandardMaterial({color:'#7c4a2d',wireframe:true}),1.9,1.4,0,g,false);mlb('Welding robot',560,745,4.6)}
+/* Crane bay: runway beams, travelling gantry crane (position from the 2D crane), stored panels */
+let bridge,trolley,hookLine,hookG;const zA=V(0,680).z,zB=V(0,860).z,zM=(zA+zB)/2,span=zB-zA;
+for(const py of[680,860]){const a=V(700,py),b=V(1250,py);bx(b.x-a.x,.5,.4,mGirder,(a.x+b.x)/2,7,a.z);for(let px=700;px<=1250;px+=110){const c=V(px,py);bx(.4,6.8,.4,mGirder,c.x,3.6,c.z)}}
+{bridge=new T.Group();scene.add(bridge);for(const x of[-.5,.5])bx(.35,.7,span+.6,mYellow,x,7.6,zM,bridge);for(const z of[zA,zB])bx(2,.5,.6,mYellow,0,7.4,z,bridge);
+  trolley=new T.Group();bridge.add(trolley);bx(1.6,.6,1.4,mOrange,0,8.2,0,trolley);
+  hookLine=cy(.03,.03,1,mDark,0,0,0,trolley,false);hookG=new T.Group();trolley.add(hookG);bx(.5,.4,.5,mDark,0,0,0,hookG,false);bx(3,.2,1.6,mConc,0,-.9,0,hookG);
+  lbl('Gantry crane','mlb',new T.Vector3(0,9.2,zM),bridge)}
+for(const px of[820,1120]){const c=V(px,800);for(let k=0;k<4;k++){for(const x of[-1.3,1.3])bx(.15,.1,2,MC('#8b5a2b',.8,0),c.x+x,.4+k*.35,c.z,null,false);bx(4,.25,2,mConc,c.x,.58+k*.35,c.z)}}
+mlb('Stored panels',820,800,2.4);
+/* Dispatch yard: flatbed truck on the weighbridge */
+{const g=grp(1455,700,.35);bx(7.8,.06,3,mSteel,.5,0,0,g,false);
+  bx(7.4,.25,1.1,mDark,0,.62,0,g);bx(7.5,.18,2.4,MC('#5a6472',.5,.6),0,.86,0,g);for(let x=-3.6;x<=3.61;x+=1.2)for(const z of[-1.2,1.2])bx(.08,.5,.08,mSteel,x,1.2,z,g,false);
+  for(const x of[-2.8,-1.7,3.9,5.3])for(const z of[-1.02,1.02]){const w=cy(.45,.45,.35,mRubber,x,.45,z,g,true,20);w.rotation.x=Math.PI/2}
+  bx(2.3,2.4,2.4,mGreen,4.85,1.65,0,g);bx(.05,.9,2.1,mGlass,6.01,2.3,0,g,false);for(const z of[-1.21,1.21])bx(1.3,.7,.04,mGlass,4.9,2.3,z,g,false);for(const z of[-.8,.8])bx(.05,.18,.3,glow('#fff7d6',2.5),6.02,1,z,g,false);
+  bx(3,.2,2.2,mConc,-2.2,1.05,0,g);mlb('Delivery truck',1455,700,3.6)}
+{const g=grp(1370,800);bx(1.6,2.4,1.6,mPaint,0,1.2,0,g);bx(1.2,.6,.05,mGlass,0,1.7,.81,g,false);lbl('Weighbridge <span class="pz on">24 t</span>','mlb',V(1370,800,3))}
+/* A little more office, control and server furniture (not on the network) */
+for(const[px,py]of[[190,60],[300,60],[190,205],[290,215]]){const g=grp(px,py);desk(g);monitor(g);chair(g,0,.65);g.scale.setScalar(1.4)}
+for(const px of[1085,1565]){const g=grp(px,70);bx(1.2,2.2,.9,mPaint,0,1.1,0,g);bx(.9,.6,.02,mGlass,0,1.6,.46,g,false)}
+bx(23,.1,.6,mSteel,V(1325,0).x,3.9,V(0,120).z,null,false);
+
+/* --- AI agents (from AG) --- */
+const agents={},ringG=glow('#10b981',2.4),ringR=glow('#ff2a55',2.4);
+for(const a of FG.AG){const red=a.c==='r',col=red?'#ff2a55':'#10b981',g=grp(a.x,a.y),h=3.6,fl=new T.Group();g.add(fl);
+  mesh(new T.SphereGeometry(.5,24,16),new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:1.4,roughness:.25}),0,h,0,fl,false);
+  mesh(new T.SphereGeometry(.22,16,12),glow(red?'#ffd0da':'#d1fae5',2.5),0,h,0,fl,false);
+  const ring=mesh(new T.TorusGeometry(.85,.045,8,48),ringG,0,h,0,fl,false);ring.visible=false;
+  mesh(new T.RingGeometry(.6,.75,40).rotateX(-Math.PI/2),glow(col,1.5,{transparent:true,opacity:.5,side:T.DoubleSide}),0,.37,0,g,false);
+  mesh(new T.CylinderGeometry(.03,.03,h-.4,6),glow(col,1.2,{transparent:true,opacity:.35}),0,(h-.4)/2+.37,0,g,false);
+  const hit=mesh(new T.SphereGeometry(1.1,10,8),new T.MeshBasicMaterial(),0,h,0,g,false);hit.layers.set(1);hit.userData.pick={type:'agent',id:a.id};picks.push(hit);
+  const L=lbl(`<b>${a.ab}</b><span class="an">${esc(a.n)}</span>`,'ag'+(red?' red':''),new T.Vector3(0,h+1.1,0),g);
+  agents[a.id]={fl,ring,L,red,ph:Math.random()*6}}
+
+/* --- network pipes (one per E entry) and padlock shields --- */
+const matAtk=glow('#ff2a55',2.6,{transparent:true,opacity:.9}),matHot=glow('#fb7185',2,{transparent:true,opacity:.85}),matFlow=glow('#00ff66',2,{transparent:true,opacity:.85});
+const edges=[],arcs=[],up=new T.Vector3(0,0,1);
+const anchor=id=>{const n=NI[id];return V(n.x,n.y,tops[id]+.15)};
+function arcCurve(a,b){const m=a.clone().add(b).multiplyScalar(.5);m.y=Math.max(a.y,b.y)+1.2+a.distanceTo(b)*.1;return new T.QuadraticBezierCurve3(a,m,b)}
+function shield(c){const g=new T.Group();g.position.copy(c.getPoint(.5));g.quaternion.setFromUnitVectors(up,c.getTangent(.5));
+  mesh(new T.TorusGeometry(1.25,.1,10,48),glow('#00ff66',2.8),0,0,0,g,false);
+  mesh(new T.CircleGeometry(1.2,40),glow('#00ff66',1,{transparent:true,opacity:.22,side:T.DoubleSide,depthWrite:false}),0,0,0,g,false);
+  bx(.55,.45,.15,glow('#00ff66',2),0,-.08,0,g,false);mesh(new T.TorusGeometry(.18,.05,8,16,Math.PI),glow('#00ff66',2),0,.15,0,g,false);
+  g.visible=false;scene.add(g);return g}
+for(const e of FG.E){const c=arcCurve(anchor(e.f),anchor(e.t));
+  const thinM=new T.MeshBasicMaterial({color:new T.Color('#2ec5ff').multiplyScalar(1.1),transparent:true,opacity:.45,depthWrite:false,toneMapped:false});
+  const thin=mesh(new T.TubeGeometry(c,48,.06,6),thinM,0,0,0,null,false);
+  const thick=mesh(new T.TubeGeometry(c,48,.15,8),matAtk,0,0,0,null,false);thick.visible=false;
+  arcs.push({a:[NI[e.f].x,NI[e.f].y],b:[NI[e.t].x,NI[e.t].y],c});edges.push({e,thin,thick,thinM,sh:shield(c)})}
+const arcCache=new Map();
+function arcFor(P,Q){const k=P+'|'+Q;let r=arcCache.get(k);if(r)return r;
+  for(const a of arcs)for(const[s,e,rev]of[[a.a,a.b,false],[a.b,a.a,true]]){if(s[0]!==P[0]||s[1]!==P[1])continue;
+    const L=Math.hypot(e[0]-s[0],e[1]-s[1]),l=Math.hypot(Q[0]-P[0],Q[1]-P[1]),cr=Math.abs((e[0]-s[0])*(Q[1]-P[1])-(e[1]-s[1])*(Q[0]-P[0]));
+    if(cr<=1e-3*L*l+1e-6&&l<=L+1e-6){r={c:a.c,rev,k:l/L};break}}
+  if(!r)r={c:arcCurve(V(P[0],P[1],3),V(Q[0],Q[1],3)),rev:false,k:1};arcCache.set(k,r);return r}
+
+/* --- moving things: data packets, materials, panels --- */
+const dynIM=(geo,mat,n)=>{const m=new T.InstancedMesh(geo,mat,n);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0;scene.add(m);return m};
+const packIM=dynIM(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:'#fff',toneMapped:false}),256);
+const aggIM=dynIM(new T.BoxGeometry(.7,.35,.5),MC('#9ca3af',.9,0),64);
+const cageIM=dynIM(new T.BoxGeometry(1.3,.45,.7),new T.MeshStandardMaterial({color:'#9a5b37',wireframe:true}),64);
+const panelIM=dynIM(new T.BoxGeometry(2,.22,1.1),new T.MeshStandardMaterial({color:'#fff',roughness:.9,map:tConcL}),64);panelIM.castShadow=true;
+const honeyIM=dynIM(new T.CylinderGeometry(.62,.62,.3,6),new T.MeshStandardMaterial({color:'#fff',roughness:.6,emissive:'#7a3d00',emissiveIntensity:.5}),32);honeyIM.castShadow=true;
+const crackIM=dynIM(new T.PlaneGeometry(1.6,.8).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:tCrack,transparent:true,depthWrite:false}),64);
+const warnPool=[0,1,2].map(()=>{const o=lbl('','warn',new T.Vector3());o.visible=false;return o});
+const dummy=new T.Object3D(),cc={},col=(c,k=1)=>cc[c+k]||(cc[c+k]=new T.Color(c).multiplyScalar(k)),tmp=new T.Vector3();
+const PCOL={'#E11D48':col('#ff2a55',3),'#10B981':col('#00ff66',2.2)};
+function put(im,i,pos,ry=0,s=1){dummy.position.copy(pos);dummy.rotation.set(0,ry,0);dummy.scale.setScalar(s);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)}
+function done(im,n){im.count=n;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true}
+
+/* --- SCADA wall: live waveforms and the real strictness value --- */
+const scG=tScada.image.getContext('2d');
+function drawScada(t){const g=scG,w=1024,h=256,s=FG.S,bad=s.T<.8;g.fillStyle='#04101f';g.fillRect(0,0,w,h);
+  g.strokeStyle='rgba(46,197,255,.12)';g.lineWidth=1;for(let x=0;x<w;x+=32){g.beginPath();g.moveTo(x,40);g.lineTo(x,h);g.stroke()}for(let y=40;y<h;y+=27){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+  g.font='600 22px "IBM Plex Mono",monospace';g.fillStyle='#7fd8ff';g.textAlign='left';g.fillText('PLANT 2 · SCADA',16,28);g.textAlign='right';g.fillText(FG.clockStr(),w-16,28);
+  [['MIX FLOW','#2ec5ff',1.3],['CURING °C','#ff9e00',.6],['QC SCORE','#00ff66',2.1]].forEach(([n,c,f],i)=>{const y0=86+i*58;g.textAlign='left';g.fillStyle=c;g.font='600 16px "IBM Plex Mono",monospace';g.fillText(n,16,y0+5);g.strokeStyle=c;g.lineWidth=2.5;g.beginPath();for(let x=160;x<w-200;x+=6){const v=Math.sin(x*.02*f+t*f*1.4)*.5+Math.sin(x*.05+t*2)*.2;g.lineTo(x,y0+v*20)}g.stroke()});
+  g.textAlign='right';g.font='700 20px "IBM Plex Mono",monospace';g.fillStyle=bad?'#ff2a55':'#00ff66';g.fillText('QC STRICTNESS '+s.T.toFixed(2),w-16,h-18);tScada.needsUpdate=true}
+
+/* --- camera moves: zone buttons, view buttons, whole factory --- */
+let fly=null;
+function flyTo(tx,tz,W,D,instant){const el=.92,vf=camera.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*camera.aspect);
+  /* the near edge looks bigger in perspective, so allow extra room */
+  const dist=Math.max(12,1.27*Math.max(W/2/Math.tan(hf),(D*Math.sin(el)+3)/2/Math.tan(vf)));
+  const t1=new T.Vector3(tx,0,tz-D*.04),p1=t1.clone().add(new T.Vector3(0,Math.sin(el)*dist,Math.cos(el)*dist));
+  if(instant||RM||mode!=='3d'){camera.position.copy(p1);controls.target.copy(t1);fly=null;return}
+  fly={s:performance.now(),p0:camera.position.clone(),t0:controls.target.clone(),p1,t1}}
+function focusBox(x,y,w,h,inst){const c=V(x+w/2,y+h/2);flyTo(c.x,c.z,w*SC,h*SC,inst)}
+const VIEWS={whole:[0,0,1600,900],it:[150,0,1450,310],line:[150,310,1450,300],attack:[0,0,1600,480]};
+function setCam(v){camsEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===v))}
+function focus(id,inst){if(!ready)return;const z=id&&FG.Z.find(q=>q.id===id);if(z)focusBox(z.x-10,z.y-10,z.w+20,z.h+20,inst);else focusBox(...VIEWS.whole,inst);setCam(z?'':'whole')}
+camsEl.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.c;if(v==='whole'){FG.zoomTo(null);return}focusBox(...VIEWS[v]);setCam(v)});
+controls.addEventListener('start',()=>{fly=null});
+
+/* --- clicking and hovering: same cards as the 2D map --- */
+const ray=new T.Raycaster();ray.layers.enable(1);const ptr=new T.Vector2();let down=null,selected=null,hoverZone=null,moveQ=null;
+function pickAt(ev){const r=renderer.domElement.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);
+  for(const h of ray.intersectObjects(picks,true)){let o=h.object;while(o&&!o.userData.pick)o=o.parent;if(o)return o.userData.pick}return null}
+const nice=s=>s.charAt(0)+s.slice(1).toLowerCase();
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+el.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>5)return;const p=pickAt(e);
+  if(!p){selected=null;return}
+  if(p.type==='zone'){selected=null;FG.zoomTo(p.id)}else if(p.type==='node'){selected=p.id;FG.showNode(p.id)}else{selected=null;FG.showAgent(p.id)}});
+el.addEventListener('dblclick',()=>{selected=null});
+el.addEventListener('pointerleave',()=>{tip.style.display='none';el.style.cursor=''});
+el.addEventListener('pointermove',e=>{if(moveQ)return;moveQ=requestAnimationFrame(()=>{moveQ=null;if(down){tip.style.display='none';return}const p=pickAt(e);
+  if(hoverZone&&rims[hoverZone])rims[hoverZone].material.opacity=.35;hoverZone=null;
+  if(!p){tip.style.display='none';el.style.cursor='';return}
+  let t;if(p.type==='zone'){hoverZone=p.id;rims[p.id].material.opacity=1;t=`<b>${esc(nice(FG.Z.find(z=>z.id===p.id).l))}</b>Click to zoom in`}
+  else if(p.type==='node'){const n=NI[p.id];t=`<b>${esc(n.l)}</b>${esc(n.s)} · click for its connections`}
+  else{const a=FG.AG.find(x=>x.id===p.id);t=`<b>${esc(a.n)}</b>Click to see what it does`}
+  const r=mapEl.getBoundingClientRect();tip.innerHTML=t;tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,r.width-270)+'px';tip.style.top=(e.clientY-r.top+14)+'px';el.style.cursor='pointer'})});
+
+/* --- one update per frame: read the 2D simulation's state and draw it --- */
+let scadaT=0,mlOn=null;
+const vpnE=FG.E.filter(e=>e.f==='vpn'||e.t==='vpn');
+function setPill(id,txt,c){const p=pills[id];if(p.textContent!==txt)p.textContent=txt;const k='pz '+c;if(p.className!==k)p.className=k}
+function update(dt,t){const s=FG.S;
+  if(fly){const f=Math.min(1,(performance.now()-fly.s)/800),k=f<.5?2*f*f:1-((-2*f+2)**2)/2;camera.position.lerpVectors(fly.p0,fly.p1,k);controls.target.lerpVectors(fly.t0,fly.t1,k);if(f>=1)fly=null}
+  for(const b of belts)if(b.ax==='x')b.tex.offset.x-=b.sg*b.speed*dt;else b.tex.offset.y+=b.sg*b.speed*dt;
+  if(!RM){drum.rotation.x+=dt*1.6;for(const o of spin)o.rotation.y+=dt*o.userData.sp;for(const r of crowns)r.rotation.y+=dt*.25;
+    turret.rotation.y=-.6+Math.sin(t*.7)*.7;shoulder.rotation.z=-(.5+Math.sin(t*1.1)*.25);elbow.rotation.z=-(1.4+Math.sin(t*1.3+1)*.35);spark.visible=Math.sin(t*23)>.2&&Math.sin(t*.7)>0;
+    press.position.y=1.6+Math.sin(t*.8)*.3;
+    const p=heat.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)+dt*(.5+(i%5)*.12);if(y>3.4)y=1.4;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t*2+i)*dt*.15)}p.needsUpdate=true}
+  for(const g of gauges){const L=RM?g.b:g.b+Math.sin(t*.05+g.ph)*.15;g.f.scale.y=L*4.4;g.f.position.y=4.3+L*2.2}
+  bridge.position.x=V(728+FG.crx,0).x;trolley.position.z=zM+(RM?0:Math.sin(t*.35))*span*.3;
+  {const hy=4.6+(RM?0:Math.sin(t*.5))*.8,top=7.9;hookG.position.y=hy;hookLine.scale.y=top-hy;hookLine.position.y=(top+hy)/2}
+  /* network pipes follow S.edgeMode, the applied fix and the selection */
+  const blk=FG.blocks(s.applied?s.fix:[]),anyMode=Object.keys(s.edgeMode).length>0,pulse=RM?1:.6+.4*Math.sin(t*7);matAtk.opacity=.5+.45*pulse;
+  for(const x of edges){const m=s.edgeMode[x.e.id],sel=selected&&(x.e.f===selected||x.e.t===selected);
+    x.thin.visible=!m;x.thick.visible=!!m;if(m)x.thick.material=m==='atk'?matAtk:m==='hot'?matHot:matFlow;
+    x.thinM.opacity=selected?(sel?.95:.1):anyMode?.14:.45;x.thinM.color.copy(sel?col('#ffffff',1.6):col('#2ec5ff',1.1));
+    x.sh.visible=blk.a.has(x.e.id);if(x.sh.visible&&!RM)x.sh.children[0].rotation.z+=dt}
+  let n=0;for(const d of FG.dots){if(d.si==null||n>=256)continue;const P=d.pts[d.si],Q=d.pts[d.si+1];if(!Q)continue;const r=arcFor(P,Q),u=r.rev?1-r.k*d.sf:r.k*d.sf;r.c.getPoint(Math.min(1,Math.max(0,u)),tmp);
+    put(packIM,n,tmp,0,d.r*.055);packIM.setColorAt(n,PCOL[d.col]||col(d.col,2));n++}done(packIM,n);
+  let na=0,nc=0;for(const d of FG.mats){if(d.px==null)continue;if(d.col==='#7C4A2D'){if(nc<64)put(cageIM,nc++,V(d.px,d.py,.62))}else if(na<64)put(aggIM,na++,V(d.px,d.py,2.28))}done(aggIM,na);done(cageIM,nc);
+  /* panels and Honey-Samples on the line */
+  let np=0,nh=0,nk=0,nw=0;
+  for(const p of FG.panels){if(p.px==null)continue;let h=BELT+.11,ry=0;
+    if(p.ph==='truck')h=1.41;else if(p.ph==='south')ry=Math.PI/2;else if(p.ph==='reject')h=BELT+.11-Math.min(1,p.t/1.3)*.95;
+    const pos=V(p.px,p.py,h);
+    if(p.honey){if(nh<32){put(honeyIM,nh,pos,ry);honeyIM.setColorAt(nh,p.bad?col('#ff2a55',1.2):col('#f59e0b'));nh++}}
+    else if(np<64){put(panelIM,np,pos,ry);panelIM.setColorAt(np,p.bad?col('#ff2a55',1.2):p.dec==='hold'?col('#fde68a'):p.inC?col('#e7c08a'):p.good?col('#c9c4b8'):col('#aaa294'));np++;
+      if(!p.good&&nk<64){put(crackIM,nk++,pos.clone().setY(h+.115),ry)}}
+    if(p.bad&&nw<warnPool.length){const o=warnPool[nw++];o.position.copy(pos).setY(h+1.3);const txt=p.honey?'Honey-Sample passed!':'Faulty panel passed';if(o.element.textContent!==txt)o.element.textContent=txt;o.visible=true}}
+  for(let i=nw;i<warnPool.length;i++)warnPool[i].visible=false;
+  done(panelIM,np);done(honeyIM,nh);done(crackIM,nk);
+  /* QC arch, live readout and status pills */
+  const bad=s.T<.8,txt=`QC strictness ${s.T.toFixed(2)} · ${FG.clockStr()}`;if(hudT.textContent!==txt)hudT.textContent=txt;hud.element.classList.toggle('bad',bad);
+  qcCur.material.color.copy(bad?col('#ffb020',.6):col('#00ff66',1.2));qcCur.material.opacity=bad?.08:.16;qcScan.material.color.copy(bad?col('#ffb020',1.2):col('#00ff66',3));qcScan.position.y=RM?2.5:1.3+((t*.9)%1)*2.5;
+  setPill('rcp','QC '+s.T.toFixed(2),bad?'off':'on');
+  setPill('mdl',s.agent.ag==='alert'?'Warning':'OK',s.agent.ag==='alert'?'off':'on');
+  setPill('mes',s.agent.xg==='alert'?'Warning':'OK',s.agent.xg==='alert'?'off':'on');
+  setPill('plc','On','on');
+  const vAtk=vpnE.some(e=>s.edgeMode[e.id]==='atk'||s.edgeMode[e.id]==='hot'),vLock=vpnE.some(e=>blk.a.has(e.id));
+  setPill('vpn',vAtk?'Attacker inside':vLock?'Padlocked':'Open',vAtk?'off':vLock?'on':'warn');
+  gateCur.material.color.copy(vAtk?col('#ff2a55',1.6):vLock?col('#00ff66',1.4):col('#ff9e00',1.4));
+  /* agents */
+  for(const a of FG.AG){const o=agents[a.id],st=s.agent[a.id]||'';o.fl.position.y=RM?0:Math.sin(t*1.6+o.ph)*.12;o.ring.visible=!!st;o.ring.material=st==='alert'||o.red?ringR:ringG;
+    if(st&&!RM)o.ring.rotation.set(Math.PI/2+Math.sin(t)*.35,0,t*2);
+    const k='l3 ag'+(o.red?' red':'')+(st==='alert'?' alert':st==='busy'?' busy':'');if(o.L.element.className!==k)o.L.element.className=k}
+  /* machine names only when zoomed in, like the 2D map */
+  const on=camera.position.distanceTo(controls.target)<50;if(on!==mlOn){mlOn=on;for(const o of ml)o.visible=on;labelR.domElement.classList.toggle('far',!on)}
+  scadaT-=dt;if(scadaT<=0){scadaT=RM?1:.15;drawScada(t)}}
+
+/* --- size and frame loop --- */
+function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h);composer.setSize(w,h);labelR.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(host);
+const clock=new T.Clock();
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;if(mode!=='3d'||document.hidden)return;update(dt,t);controls.update();composer.render();labelR.render(scene,camera)});
+
+ready=true;b3.disabled=false;b3.title='Show the 3D model';window.FG3D={focus};
+const p=pref();if(p?p==='3d':innerWidth>=700)setMode('3d');
+})();
+</script>
+</body>
+</html>
