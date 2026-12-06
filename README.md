@@ -2,8 +2,6 @@
 
 **A digital twin for OT and ICS security testing.** Factory Guardian rebuilds a factory as a digital twin and runs a red-vs-blue (purple) test on it: one AI team attacks the twin, the other defends it. Nothing touches the real control network, and a person approves every change.
 
-> Built for the Sunway × Kiro Cybersecurity Hackathon 2026 by Team Honeypot. Theme: *Signal in the Noise*.
-
 ---
 
 ## The problem
